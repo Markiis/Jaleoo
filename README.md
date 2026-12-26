@@ -6,6 +6,7 @@ Un concurso de la tele para jugar en casa. La pantalla grande hace de plató y c
 
 - **[Ver una partida en un minuto](https://markiis.github.io/Jaleoo/demo.html)**, con jugadores simulados
 - **[Jugar en el navegador](https://markiis.github.io/Jaleoo/)**, pasando un solo dispositivo
+- **[Descargar](https://github.com/Markiis/Jaleoo/releases/latest)** para jugar en casa con un móvil por persona
 - [Vídeo de la partida de muestra (46 s)](docs/jaleoo-demo.mp4)
 
 ## El problema

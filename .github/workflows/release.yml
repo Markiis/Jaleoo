@@ -1,0 +1,18 @@
+# Al subir una etiqueta v1.2.3 prepara el ZIP para jugar en casa y publica el Release con las notas de .github/notas.md.
+name: Publicar el Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: node build.js
+      - run: node test-web.js && node test-demo.js && node test-local.js
+      - run: git archive --prefix=Jaleoo/ --add-file=local.html -o "Jaleoo-$GITHUB_REF_NAME.zip" HEAD . ':!test*' ':!docs' ':!.g*' ':!README.md' ':!AUDITORIA.md'
+      - run: gh release create "$GITHUB_REF_NAME" "Jaleoo-$GITHUB_REF_NAME.zip" --title "Jaleoo $GITHUB_REF_NAME" --notes-file .github/notas.md
+        env:
+          GH_TOKEN: ${{ github.token }}
