@@ -171,6 +171,6 @@ El reproductor se carga dentro de la pantalla del DJ asignado. Los representante
 En Cómo jugar pulsa Ver vídeo. Usa Capítulo para saltar a una prueba y Velocidad para disponer de más tiempo de lectura. La guía lleva música instrumental sin voz. Ajusta el volumen en el reproductor. La música del menú se pausa durante el vídeo. El MP4 está integrado en las versiones sin conexión.
 
 ## Aspecto visual
-Todo el diseño está en studio.css, compartido por la aplicación y el plató. Cada prueba tiene su decorado en una línea [data-set="…"] con dos colores. Si los cambias, ejecuta node test-visual.js para comprobar que el texto se lee bien y después node build.js. La letra es Archivo (archivo.woff2, licencia en archivo-LICENSE.txt) y funciona sin conexión.
+Todo el diseño está en studio.css, compartido por la aplicación y el plató. Cada prueba tiene su decorado en una línea [data-set="…"] con dos colores. Si los cambias, ejecuta node test-visual.js para comprobar que el texto se lee bien y después node build.js. La letra es Archivo (archivo.woff2, licencia en letra/LICENSE) y funciona sin conexión.
 El marcador azul y coral de la cabecera señala con una flecha a quién le toca. En La Escalera el rombo coral marca los niveles seguros. En Ajustes, Animaciones permite quitar todo el movimiento.
 La guía en vídeo se grabó con el diseño anterior. Las reglas que explica no han cambiado.

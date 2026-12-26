@@ -81,5 +81,5 @@ for t in test*.js; do node "$t" || break; done
 ## Créditos
 
 - Música propia, creada con IA en Google Flow Music.
-- Letra [Archivo](archivo-LICENSE.txt) y generador de códigos QR de [Kazuhiko Arase](qr/LICENSE).
+- Letra [Archivo](letra/LICENSE) y generador de códigos QR de [Kazuhiko Arase](qr/LICENSE).
 - Los segundos de inicio de las canciones salen de [LRCLIB](https://lrclib.net) y [SponsorBlock](https://sponsor.ajay.app) (CC BY-NC-SA 4.0, sin uso comercial). El proyecto no incluye canciones ni letras.
