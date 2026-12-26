@@ -3773,7 +3773,7 @@ function challenge(r,saved){
   }
   if(phase==='summary'){
    v.reason=g.reason
-   if(stage===7){v.level=g.level;if(g.turn%2)v.levels=g.metrics.map(m=>m.level)}
+   if(stage===7){v.level=g.level;v.errors=g.metrics[r.side].errors;v.passes=g.metrics[r.side].passes;if(g.turn%2)v.levels=g.metrics.map(m=>m.level)}
    if(stage===3&&g.turn%2)Object.assign(v,{grams:g.item.grams,est:g.est,points:g.points})
    if(stage!==3)Object.assign(v,{solution:stage===4?g.answer:'',log:g.log.map(x=>stage===4&&p!==active()?{...x,selected:undefined}:x),correct:g.correct,time:g.time})
   }

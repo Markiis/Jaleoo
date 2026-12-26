@@ -1108,8 +1108,8 @@ function extraUI(s){
    if(s.stage===7&&!s.tie)html+='<h2>Nivel alcanzado · '+s.level+' / 10</h2>'+(s.levels?'<p>'+s.names.map((n,t)=>esc(n)+' · Nivel '+s.levels[t]).join(' / ')+'</p>':'')
    if(s.solution)html+='<h2>'+esc(s.solution)+'</h2>'
    if(!s.tie)html+='<div class="award"><b>'+s.score+'</b> puntos · '+s.correct+([5,6].includes(s.stage)?' de 5':'')+' aciertos</div>'
-   if(s.stage===7&&!s.tie)html+='<p>Fallos · '+s.log.filter(x=>!x.correct&&x.selected!==null).length+' · Pases · '+s.log.filter(x=>x.selected===null).length+'</p>'
-   if(s.stage===7&&s.correct)html+='<p>Tiempo medio de acierto · '+(s.time/s.correct/1000).toFixed(3)+' s</p>'
+   if(s.stage===7&&!s.tie)html+='<p>Fallos · '+s.errors+' · Pases · '+s.passes+'</p>'
+   if(s.stage===7&&s.correct)html+='<p>Tiempo medio de acierto · '+(s.time/s.correct/1000).toFixed(3).replace('.',',')+' s</p>'
    if(s.log.length)html+=answerReview(s.log)
   }
   return html+(host?btn('next',nextLabel(s),'primary'):'<p>Continúa el anfitrión.</p>')
