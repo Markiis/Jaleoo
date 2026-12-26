@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jaleoo · Plató</title><link rel="icon" href="/favicon.svg">
+<meta name="theme-color" content="#1f50ea"><link rel="preload" href="/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/studio.css">
+<body class="tv" data-set="home">
+<header><div class="brand logo"><i></i><span>Jaleoo</span></div><div id="scores"></div><b id="clock"></b></header>
+<dialog id="tvSound"><form method="dialog"><fieldset class="mixPanel"><legend>Música de fondo</legend>
+<label for="musicVolume">Volumen <output id="musicLevel" for="musicVolume">32 %</output></label>
+<input id="musicVolume" type="range" min="0" max="100" step="1" value="32">
+<button id="musicMute" type="button">Silenciar música</button>
+<label class="mixCheck"><input id="clockSound" type="checkbox" checked>Tictac en los últimos 5 segundos</label></fieldset><button type="submit" class="primary">Listo</button></form></dialog><main id="stage" aria-live="polite"></main>
+<footer><span id="show"></span><span id="round"></span><span id="status">Conectando…</span><div><button id="audioPanel">Sonido</button><button id="full">Pantalla completa</button></div></footer>
+<script src="/turns.js"></script><script src="/soundtrack.js"></script><script>
+const $=id=>document.getElementById(id)
+$('audioPanel').onclick=()=>$('tvSound').showModal()
+const code=new URLSearchParams(location.search).get('sala')
+const games=['Mímica','Giro clave','La Puja','A ojo','Desbloquea','Testigo','Jeroglíficos','La Escalera','El infiltrado','Dale al Play']
+const phases={ready:'Preparando turno',summary:'Fin del turno',roles:'Repartiendo papeles',debate:'Ronda de pistas',vote:'Votación',select:'Elegid finalistas',observe:'Memorizando',hintDJ:'Llega una pista',play:'En juego',bid:'Puja abierta',empty:'Prueba no disponible',paused:'Partida en pausa',entry:'Sala no encontrada',done:'Resultado final'}
+const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const tiles=panel=>'<h1 class="panel" role="img" aria-label="'+esc(panel).replaceAll('"','&quot;')+'">'+panel.split(' ').map(word=>'<span class="piece" style="--n:'+word.length+'">'+[...word].map(c=>c==='_'?'<i class="blank"></i>':'<i>'+esc(c)+'</i>').join('')+'</span>').join('')+'</h1>'
+let last='',until=0,previous,transition=0,turn='',span=0
+$('full').onclick=async()=>{try{if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document);else await (document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen).call(document.documentElement)}catch{$('full').textContent='Usa el menú del navegador'}}
+document.onwebkitfullscreenchange=document.onfullscreenchange=()=>$('full').textContent=(document.fullscreenElement||document.webkitFullscreenElement)?'Salir de pantalla completa':'Pantalla completa'
+function tick(){
+ window.JaleooSound?.tick(until-performance.now())
+ const n=Math.max(0,Math.ceil((until-performance.now())/1000))
+ $('clock').textContent=until?String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'):''
+ if(!n&&$('memorize'))$('memorize').remove()
+ $('clock').className=until&&n<=5?'urgent':''
+ $('clock').style?.setProperty('--time',100*(until-performance.now())/span+'%')
+}
+setInterval(tick,100)
+let flip
+function liveAnswer(s){
+ const a=s.live
+ if(!a)return ''
+ let label='Respuesta registrada'
+ if(a.letter)label='Última letra · '+a.letter
+ else if(a.number){
+  const prefix=s.stage===0?'Gesto ':s.stage===2?'Intento ':'Respuesta '
+  const action=a.selected??({hit:'Acierto',skip:s.stage===2?'Fallo':'Pasa',defer:'Pendiente'}[a.mark]||'Registrada')
+  label=prefix+a.number+' · '+action
+ }
+ return '<div class="liveAnswer" role="status">'+esc(s.active)+' · '+esc(label)+'</div>'
+}
+function picked(x,s){
+ if(x.estimates)return '<em class="picked">'+x.estimates.map((n,t)=>esc(s.names[t])+' · '+(n==null?'Sin respuesta':esc(n)+' g')).join(' / ')+'</em>'
+ if(x.timeout)return '<em class="picked">Tiempo agotado</em>'
+ if(x.selected===undefined)return ''
+ const text=x.selected===null?'Pasa':(x.correct?'Acierto':'Fallo')+' · '+x.selected
+ return '<em class="picked '+(x.correct?'right':'wrong')+'">'+esc(text)+'</em>'
+}
+function answers(s){
+ const rows=s.recap
+ let page=0
+ const size=s.stage===7||s.stage===4?2:3
+ const pages=Math.ceil(rows.length/size)
+ function show(delta){
+  page=(page+delta+pages)%pages
+  $('facts').innerHTML=rows.slice(page*size,(page+1)*size).map(x=>'<div class="fact '+(x.side===1?'coral':'')+'"><span>'+esc(x.question)+picked(x,s)+'</span><b>'+esc(x.solution)+'</b></div>').join('')
+  $('counter').textContent='Soluciones'+(pages>1?' · '+(page+1)+' / '+pages:'')
+ }
+ show(0)
+ if(pages>1){
+  flip=setInterval(()=>show(1),6000)
+  for(const d of [-1,1])$('move'+d).onclick=()=>{clearInterval(flip);show(d)}
+ }
+}
+function podium(s){
+ if(s.stage===9&&s.roundResult.winner===null)return '<div class="podium"><h1>Sin aciertos</h1><strong>0 <em>pts</em></strong></div>'
+ const {winner:w,points,credit}=s.roundResult
+ const tie=w===null
+ const trophy='<svg aria-hidden="true" viewBox="0 0 32 32"><path d="M8 4h16v6c0 8-4 11-8 11s-8-3-8-11ZM8 7H3c0 6 2 9 7 9M24 7h5c0 6-2 9-7 9M16 21v6m-6 1h12M16 8v7m-2-5 2-2"/></svg>'
+ const title=tie?'Empate':'Gana la ronda'
+ const other=tie?'Puntos por equipo':s.names[1-w]+' · '+points[1-w]+' pts'
+ const detail=points.some((p,t)=>credit[t]!==p)?' &nbsp; / &nbsp; Al total &nbsp; '+s.names.map((n,t)=>esc(n)+' +'+credit[t]).join(' · '):''
+ return '<div class="podium win'+w+'">'+(tie?'':trophy)+'<div><small>'+title+'</small><h1>'+esc(tie?'Ambos equipos':s.names[w])+'</h1></div><strong>'+points[w??0]+' <em>pts</em></strong></div><p class="compare">'+esc(other)+detail+'</p>'
+}
+function render(s){
+ window.jaleooTurn?.(s)
+ window.JaleooSound?.scene(s)
+ const {phase:f,stage:i,mode,active,side,names,count,ms}=s
+ const face=name=>window.jaleooFace?.(s,name)||''
+ const scores=s.totals||s.scores
+ const game=games[i]||games[mode]||'Gran Jaleoo'
+ until=ms>0?performance.now()+ms:0
+ // The payload has no turn length. The first reading of each turn fills the ring.
+ const now=[i,f,active,s.round].join('|')
+ if(now!==turn||ms>span){turn=now;span=ms}
+ if(document.body.dataset)document.body.dataset.set=f==='done'||(i??mode)===-1?'home':i??mode??'home'
+ tick()
+ if(mode===-1&&previous!=null&&i!=null&&i!==previous&&['ready','spinDJ'].includes(f)&&!matchMedia('(prefers-reduced-motion: reduce)').matches)transition=performance.now()+1100
+ previous=i
+ const cut=performance.now()<transition&&['ready','spinDJ'].includes(f)
+ const key=JSON.stringify({...s,ms:undefined,cut})
+ if(key===last)return
+ last=key;clearInterval(flip)
+ $('status').textContent='●  En directo · Sala '+code
+ $('show').textContent=game
+ $('round').textContent=s.round&&s.rounds&&(i<7||i===9)?'Ronda '+s.round+' de '+s.rounds:count!=null?count+' participantes':''
+ $('scores').innerHTML=names&&mode!==8?names.map((name,t)=>'<div class="team"><span>'+esc(name)+'</span><b>'+Number(scores[t])+'</b></div>').join(''):''
+ let top=phases[f]||game,title=active||top,note=active?names[side]:''
+ const opener=(s.opens?'Empieza ':'Turno de ')+active,duel=s.reps&&f==='ready'?s.reps.join(' contra '):''
+ if(f==='lobby'){
+  $('stage').innerHTML='<aside>'+(s.ip?'<img alt="QR para entrar" src="/qr?sala='+code+'&ip='+encodeURIComponent(s.ip)+'">':'')+'<div><small>Código de sala</small><h1>'+code.slice(0,3)+' '+code.slice(3)+'</h1>'+s.teams.map((a,t)=>'<p>'+esc(mode===8?'':names[t]+' · ')+esc(a.join(', ')||'Esperando participantes')+'</p>').join('')+'</div></aside>'
+  return
+ }
+ if(cut){$('stage').innerHTML='<div class="cut"><img src="/favicon.svg" alt=""><h1>'+game+'</h1></div>';return}
+ if(f==='ready'&&i===5&&s.memoryGuide){
+  $('stage').innerHTML='<section class="tvMemoryGuide"><small>'+esc(duel+' · '+opener)+' · Qué debes recordar</small><h1>'+esc(s.boardType)+'</h1><p>'+esc(s.memoryGuide)+'</p></section>'
+  return
+ }
+ if(f==='observe'&&s.board){
+  if(!ms){$('stage').innerHTML='';return}
+  $('stage').innerHTML='<section id="memorize"><small>'+face(active)+esc(active)+' · Memoriza</small><div class="memory">'+s.board.map((x,j)=>'<div style="--n:'+Array.from(String(x)).length+'"><sup>'+(j+1)+'</sup>'+(Array.from(String(x)).length<3?'<b>'+esc(x)+'</b>':'<span class="memoryText">'+esc(x)+'</span>')+'</div>').join('')+'</div></section>'
+  return
+ }
+ if(f==='entry'||f==='empty'||f==='paused'){title=top;top='Jaleoo';note=f==='paused'?'El anfitrión puede reanudarla desde su dispositivo.':'Comprueba el código de sala.'}
+ if(f==='done'){
+  title=mode===8?(s.caught?'Infiltrado descubierto':'Gana el infiltrado'):[0,1].includes(s.winner)?'Gana '+names[s.winner]:'Empate'
+  note=(s.star?'Estrella de la noche · '+new Intl.ListFormat('es').format(s.star):'')||(s.decider&&s.decider!=='Puntos'?'Decisión · '+s.decider:'¡Gracias por jugar!')
+ }else if(i===9&&s.reps){
+  top='Dale al Play · '+s.reps.join(' / ')
+  title=({spinDJ:'Preparando la ronda',cueDJ:'Todo listo',listenDJ:'¿Quién pulsa primero?',hintDJ:'¡Atención! Pista '+s.hintNo+' de 3',celebrateDJ:'¡Acierto! · '+s.reps[side],replyDJ:(s.bounce?'Rebote · ':'Canta · ')+s.reps[side],judgeDJ:'Deciden los DJ',disputeDJ:'Revisión de los DJ',summary:'Fin de la ronda'})[f]||game
+  note=f==='listenDJ'?'▂ ▅ ▇ ▃ ▆ ▂ ▅ ▇ ▃ ▆ ▂':f==='replyDJ'?names[side]:''
+  if(f==='listenDJ'&&side!=null)title='Cantará '+s.reps[side]
+  if(f==='hintDJ')note=(s.hintNo===1?'Vuelve la música':'Pista escrita')+' · '+s.reward+' puntos · Preparad el pulsador'
+  else if(s.hintNo){
+   top='Pista '+s.hintNo+' de 3 · '+s.reward+' puntos'
+   if(f==='listenDJ'){note=title;title=s.hintText}
+   else note=s.hintText
+  }
+ }else if(i===8){
+  title=top;top=game;note=f==='roles'?s.seen+' de '+count:f==='vote'?s.voted+' de '+count+' votos':''
+ }else if(f==='summary'){
+  const gap=scores[0]-scores[1]
+  title=gap?'Va primero el '+names[Number(gap<0)].toLowerCase():'Empate a '+scores[0]
+  top=(s.points?.includes(null)||i===3&&!s.points?'Fin del turno':'Fin de ronda')+' · '+game
+  if(i===2)note=names[s.roundWinner]+' gana la puja · '+s.hits+' de '+s.bid+' aciertos'
+  else if(i===3&&!s.points)note='Primera estimación registrada · Falta el otro equipo'
+  else if(s.sudden)note='Desempate · Turno de '+active+' completado'
+  else note=s.points.map((n,t)=>names[t]+' '+(n==null?'pendiente':n+' pts')).join('  ·  ')
+  if(s.points&&i>=1&&i<=6&&s.rounds>1)note+=' · Puntos de ronda sin promediar'
+  if(gap)title+=' por '+Math.abs(gap)+(Math.abs(gap)===1?' punto':' puntos')
+ }else if(i===2){
+  title=f==='bid'?(s.bid?'Puja de '+s.bid:'Primera oferta'):s.hits+' de '+s.bid+' aciertos'
+  note=active+' · '+names[side]+(f==='play'?' · '+s.misses+' fallos':'')
+ }else if(f==='play'){
+  top=active+' · '+names[side]+(s.solving?' · Va a resolver':'')
+  title=s.panel||s.clue||s.item||['¡Adivinad el gesto!','Giro clave'][i]||game
+  note=[ 'Sin hablar',s.topic+' · '+s.revealed+' letras descubiertas','','¿Cuánto pesa?','Pista '+s.hints+' de 3','Pregunta '+s.question+' de 5',(s.theme||'Jeroglífico')+' · '+s.question+' de 5','Nivel '+s.level][i]
+ }else if(duel&&i!==2){
+  title=duel;note=opener+' · '+names[side]
+ }else if(!active)top=game
+ const levels=i===7&&f==='summary'&&!s.sudden?(s.levels?s.levels.map((l,t)=>names[t]+' · Nivel '+l+'/10').join(' / '):active+' · Nivel '+s.level+'/10'):''
+ if(levels&&!s.roundResult)note=levels+' · '+note
+ if(s.recap?.length||s.roundResult){
+  if(mode===8)note='Votación cerrada'
+  const controls=s.recap.length>(i===7||i===4?2:3)
+  $('stage').innerHTML='<section class="results">'+(s.roundResult?podium(s)+(levels?'<small>'+esc(levels)+'</small>':''):'<small>'+esc(top)+'</small><h1>'+esc(title)+'</h1><p>'+esc(note)+'</p>')+'<div id="facts"></div><nav>'+(controls?'<button id="move-1" aria-label="Anterior">←</button>':'')+'<small id="counter"></small>'+(controls?'<button id="move1" aria-label="Siguiente">→</button>':'')+'</nav></section>'
+  if(s.recap.length)answers(s)
+  return
+ }
+
+ if(i===7&&['play','ready'].includes(f)){
+  $('stage').innerHTML='<section class="finalShow">'+(window.jaleooStairs?.(s.level,s.sudden)||'')+'<div class="finalText"><div class="finalKicker">La Escalera · '+(s.sudden?'Desempate':'Gran final')+'</div><div class="finalId">'+face(active)+esc(active)+' · '+esc(names[side])+'</div><h1 class="finalQ">'+esc(f==='play'?title:s.reps?s.reps.join(' contra '):'Turno del finalista')+'</h1>'+liveAnswer(s)+'</div></section>'
+  return
+ }
+ const roster=i===9&&side==null?s.reps:i===9?[s.reps?.[side]]:[active]
+ const badges=roster?.some(n=>face(n))?'<div class="studioPlayers">'+roster.map(n=>'<span>'+face(n)+esc(n||'')+'</span>').join('')+'</div>':''
+ $('stage').innerHTML='<section'+(f==='done'&&[0,1].includes(s.winner)?' class="champion win'+s.winner+'"':'')+'>'+badges+'<small>'+esc(top)+'</small>'+(s.panel?tiles(s.panel):'<h1>'+esc(title)+'</h1>')+'<p>'+esc(note)+'</p>'+liveAnswer(s)+'</section>'
+}
+function requestSignal(ms){
+ if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')return AbortSignal.timeout(ms)
+ if(typeof AbortController==='undefined')return undefined
+ const controller=new AbortController()
+ setTimeout(()=>controller.abort(),ms)
+ return controller.signal
+}
+async function watch(){
+ try{
+  const started=performance.now()
+  const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'watch',code}),signal:requestSignal(3000)})
+  const s=await res.json()
+  if(!s.phase)throw Error()
+  if(s.ms>0)s.ms=Math.max(0,s.ms-(performance.now()-started)/2)
+  render(s)
+ }catch{
+  window.JaleooSound?.scene({offline:true});clearInterval(flip);last='';until=0;previous=null
+  window.jaleooTurn?.();$('clock').textContent=''
+  $('status').textContent='Sin conexión'
+  $('stage').innerHTML='<h1>Reconectando…</h1>'
+ }
+ setTimeout(watch,450)
+}
+if(/^\d{6}$/.test(code))watch()
+else $('stage').textContent='Introduce el código desde «Unirme a una sala».'
+
+// Fit the play area without clipping controls or changing the browser zoom.
+if(typeof ResizeObserver==='function'&&typeof document!=='undefined'){
+ const surface=document.querySelector('main')
+ if(surface){
+  let pending
+  const fit=()=>{
+   pending=0
+   surface.style.zoom=''
+   if(innerWidth<741||innerHeight>innerWidth||!(document.fullscreenElement||document.webkitFullscreenElement||Math.abs(innerHeight-window.screen.height)<4))return
+   const overflow=document.body.offsetHeight-innerHeight
+   if(overflow>0&&surface.offsetHeight>0){
+    const ratio=(surface.offsetHeight-overflow-4)/surface.offsetHeight
+    surface.style.zoom=String(Math.max(.72,Math.min(1,ratio)))
+   }
+  }
+  const schedule=()=>{if(!pending)pending=requestAnimationFrame(fit)}
+  const observer=new MutationObserver(changes=>{if(changes.some(c=>!c.target.closest?.("#left,#clock")))schedule()})
+  observer.observe(surface,{childList:true,subtree:true,attributes:true,attributeFilter:['class','open']})
+  for(const name of ['resize','fullscreenchange','webkitfullscreenchange'])window.addEventListener(name,schedule)
+  document.fonts?.ready.then(schedule)
+  schedule()
+ }
+}
+</script></html>

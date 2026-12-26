@@ -1,0 +1,9 @@
+.jaleoo-rooms/
+.jaleoo-history.json*
+node_modules/
+.playwright-mcp/
+# Se generan con node build.js
+local.html
+web/
+# Notas internas de trabajo
+docs/superpowers/

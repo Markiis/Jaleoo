@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta name="theme-color" content="#1f50ea"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/jaleoo-192.png">
+<title>Jaleoo · Que empiece el lío</title>
+<link rel="preload" href="/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/studio.css"><header><button id="options" type="button" aria-haspopup="dialog" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h4m6 0h10M2 17h10m6 0h4"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg><span>Ajustes</span></button><div class="logo"><i></i><span>Jaleoo</span></div><div id="scorebug" role="group" hidden></div><div><span class="live">En línea</span><button type="button" id="mixer" aria-label="Sonido"></button><a class="toplink" href="/local.html">Partida local</a></div></header>
+<dialog id="settings" aria-labelledby="prefs-title">
+<form method="dialog"><h2 id="prefs-title">Ajustes</h2>
+<fieldset class="mixPanel"><legend>Música de fondo</legend>
+<label for="musicVolume">Volumen <output id="musicLevel" for="musicVolume">32 %</output></label>
+<input id="musicVolume" type="range" min="0" max="100" step="1" value="32">
+<button id="musicMute" type="button">Silenciar música</button>
+<label class="mixCheck"><input id="clockSound" type="checkbox" checked>Tictac en los últimos 5 segundos</label><label class="mixCheck" id="phoneChoice"><input id="phoneMusic" type="checkbox">Música en este móvil durante la partida</label></fieldset>
+<label>Efectos de sonido<select id="effects"><option value="yes">Activado</option><option value="no">Desactivado</option></select></label>
+<label>Animaciones<select id="movement"><option value="auto">Según el dispositivo</option><option value="on">Activadas</option><option value="off">Desactivadas</option></select></label>
+<button type="button" id="wide">Pantalla completa</button><button type="button" id="install">Instalar Jaleoo</button><p id="install-info" hidden></p><p id="motion-info"></p><button class="primary" type="submit">Listo</button></form></dialog>
+<div id="connection" role="status" hidden></div><main id="app">Conectando…</main>
+<footer id="footGuide" aria-label="Consejos de juego">
+ <div class="footBand">
+  <svg class="footMark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="#4169ff"/><circle cx="32" cy="32" r="8" fill="#ff8066"/><g fill="#0c1932"><circle cx="19" cy="19" r="5"/><circle cx="45" cy="19" r="5"/><circle cx="19" cy="45" r="5"/><circle cx="45" cy="45" r="5"/></g></svg>
+  <div class="footCopy"><b>Consejo de juego <span id="footIndex"></span></b><p id="footTip" aria-live="polite"></p></div>
+  <div class="footControls">
+   <button id="footPrev" aria-label="Consejo anterior"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+   <button id="footNext" aria-label="Consejo siguiente"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+   <button id="footWide" aria-label="Pantalla completa" title="Pantalla completa" hidden><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+  </div>
+ </div>
+</footer><div id="show-ident" aria-hidden="true"><div class="ident-brand"><i></i><span><b>Jaleoo</b></span></div></div><div id="jaleoo-cut" aria-hidden="true"><i></i></div><div role="alert" id="notice"></div>
+<script src="/turns.js"></script><script src="/soundtrack.js"></script><script src="/app.js"></script></html>

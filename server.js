@@ -1,0 +1,204 @@
+const http=require('node:http'),os=require('node:os'),fs=require('node:fs')
+const {randomUUID,randomInt}=require('node:crypto')
+const QR=require('./qr'),{words,panels,mimeGroups}=require('./data')
+let port=Number(process.env.PORT||3210)
+const addresses=()=>Object.values(os.networkInterfaces()).flat().filter(i=>i.family==='IPv4'&&!i.internal&&!i.address.startsWith('169.254.')).map(i=>i.address)
+function qr(url){
+ const q=new QR(4,1);q.addData(url);q.make()
+ const w=q.getModuleCount()+8
+ let path=''
+ q.modules.forEach((row,y)=>row.forEach((on,x)=>{if(on)path+='M'+(x+4)+' '+(y+4)+'h1v1h-1z'}))
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+w+'" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="white"/><path d="'+path+'"/></svg>'
+}
+
+const createEngine=require('./engine'),tvView=require('./tele')
+const path=require('node:path')
+const historyFile=path.join(__dirname,'.jaleoo-history.json')
+const historyData=process.env.JALEOO_TEST!=='1'&&fs.existsSync(historyFile)?JSON.parse(fs.readFileSync(historyFile,'utf8')):{}
+if(!historyData||Array.isArray(historyData)||typeof historyData!=='object')throw Error('Historial dañado. Recupera la copia de seguridad.')
+let dirty=false
+const library=require('./variety')(historyData,()=>{dirty=true},true)
+function persist(){
+ if(!dirty||process.env.JALEOO_TEST==='1')return
+ fs.writeFileSync(historyFile+'.tmp',JSON.stringify(historyData))
+ fs.renameSync(historyFile+'.tmp',historyFile)
+ dirty=false
+}
+const makeGame=(id,mode,program)=>createEngine(id,mode,{program,randomInt,randomUUID,addresses,words,panels,mimeGroups,library,auction:require('./auction')})
+const {rooms,save,resume}=require('./rooms')(process.env.JALEOO_TEST==='1'?null:path.join(__dirname,'.jaleoo-rooms'),makeGame)
+function check(condition,msg='Acción no disponible'){if(!condition)throw Error(msg)}
+
+const files={'/dj':'dj.html','/plato':'plato.html','/single.js':'single.js','/studio.css':'studio.css','/':'index.html','/local.html':'local.html','/app.js':'app.js'}
+// Only accept fixed-size RGB pixels. No uploaded file headers or metadata survive.
+function portrait(rgb){
+ check(typeof rgb==='string'&&/^[A-Za-z0-9+/]{65536}$/.test(rgb),'Foto no válida')
+ const pixels=Buffer.from(rgb,'base64'),rows=Buffer.alloc(385*128)
+ for(let y=0;y<128;y++)pixels.copy(rows,385*y+1,384*y,384*(y+1))
+ function chunk(type,data){
+  const out=Buffer.alloc(data.length+12)
+  out.writeUInt32BE(data.length);out.write(type,4);data.copy(out,8)
+  let c=-1
+  for(const byte of out.subarray(4,-4)){
+   c^=byte
+   for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0)
+  }
+  out.writeUInt32BE((~c)>>>0,out.length-4)
+  return out
+ }
+ const header=Buffer.alloc(13)
+ header.writeUInt32BE(128);header.writeUInt32BE(128,4);header[8]=8;header[9]=2
+ return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',header),chunk('IDAT',require('node:zlib').deflateSync(rows)),chunk('IEND',Buffer.alloc(0))])
+}
+const server=http.createServer(async(req,res)=>{
+ res.setHeader('Cache-Control','no-store')
+ const send=(data,type='application/json')=>{res.setHeader('Content-Type',type+'; charset=utf-8');res.end(type==='application/json'?JSON.stringify(data):data)}
+ try{
+  const url=new URL(req.url,'http://localhost'),host=req.socket.remoteAddress==='127.0.0.1'
+  if(url.pathname==='/guia.mp4'){
+   const file=path.join(__dirname,'guia.mp4'),size=fs.statSync(file).size
+   const range=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range||'')
+   const start=range?(range[1]?Number(range[1]):Math.max(0,size-Number(range[2]))):0
+   const end=range&&range[1]&&range[2]?Math.min(size-1,Number(range[2])):size-1
+   if(start>end){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end()}
+   const headers={'Content-Type':'video/mp4','Accept-Ranges':'bytes','Content-Length':end-start+1,'Cache-Control':'private, max-age=3600'}
+   if(range)headers['Content-Range']='bytes '+start+'-'+end+'/'+size
+   res.writeHead(range?206:200,headers)
+   if(req.method==='HEAD')return res.end()
+   const stream=fs.createReadStream(file,{start,end})
+   res.on('close',()=>stream.destroy())
+   return stream.on('error',()=>res.destroy()).pipe(res)
+  }
+  if(['/favicon.svg','/favicon.ico'].includes(url.pathname))return send(fs.readFileSync(__dirname+'/favicon.svg'),'image/svg+xml')
+  if(url.pathname==='/trivia.mp3'||url.pathname==='/countdown.mp3'||url.pathname==='/high-stakes.mp3'){
+   const file=path.join(__dirname,url.pathname==='/trivia.mp3'?'Trivia Groove.mp3':url.pathname==='/high-stakes.mp3'?'High Stakes.mp3':'Countdown Thrill.mp3')
+   res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':fs.statSync(file).size,'Cache-Control':'private, max-age=86400'})
+   return fs.createReadStream(file).on('error',()=>res.destroy()).pipe(res)
+  }
+  const asset={'/turns.js':'text/javascript','/soundtrack.js':'text/javascript','/sw.js':'text/javascript','/manifest.webmanifest':'application/manifest+json','/jaleoo-192.png':'image/png','/jaleoo-512.png':'image/png','/archivo.woff2':'font/woff2'}
+  if(Object.hasOwn(asset,url.pathname))return send(fs.readFileSync(path.join(__dirname,url.pathname.slice(1))),asset[url.pathname])
+  if(url.pathname==='/health'&&req.method==='HEAD'){res.writeHead(204);return res.end()}
+  if(Object.hasOwn(files,url.pathname))return send(fs.readFileSync(__dirname+'/'+files[url.pathname]),url.pathname==='/studio.css'?'text/css':url.pathname==='/app.js'?'text/javascript':'text/html')
+  if(url.pathname==='/qr'){
+   const id=url.searchParams.get('sala');check(rooms.has(id))
+   const ip=url.searchParams.get('ip');check(addresses().includes(ip))
+   return send(qr('http://'+ip+':'+port+'/?sala='+id),'image/svg+xml')
+  }
+  if(url.pathname==='/foto'){
+   const p=rooms.get(url.searchParams.get('sala'))?.game.room.players.find(x=>x.portrait&&x.portrait.id===url.searchParams.get('id'))
+   if(!p){res.writeHead(404);return res.end()}
+   res.setHeader('Content-Type','image/png')
+   res.setHeader('Cross-Origin-Resource-Policy','same-origin')
+   res.setHeader('X-Content-Type-Options','nosniff')
+   return res.end(p.portrait.data)
+  }
+  const withPhoto=url.pathname==='/api/foto'
+  check((withPhoto||url.pathname==='/api')&&req.method==='POST'&&req.headers['content-type']==='application/json')
+  check(!req.headers.origin||req.headers.origin==='http://'+req.headers.host)
+  if(host)check(['127.0.0.1','localhost'].some(h=>req.headers.host===h+':'+port))
+  let raw='';for await(const chunk of req){raw+=chunk;check(raw.length<(withPhoto?69632:4096))}
+
+  const b=JSON.parse(raw)
+  if(withPhoto)check(b.op==='join')
+  const photo=withPhoto?portrait(b.photo):null
+  if(b.op==='create'){
+   check(Number.isInteger(b.mode)&&b.mode>=-1&&b.mode<=9)
+   let id;do{id=String(randomInt(100000,1000000))}while(rooms.has(id))
+   const game=makeGame(id,b.mode,b.program)
+   const admin=randomUUID()
+   rooms.set(id,{game,admin,last:Date.now()})
+   save(rooms.get(id))
+   return send({...game.view(true),admin})
+  }
+  const session=rooms.get(b.code)
+  // Checking the home screen must not refresh a room's inactivity deadline.
+  if(b.op==='recoverable'){
+   const r=session?.game.room
+   const recoverable=!!r&&Date.now()-session.last<21600000&&
+    !['lobby','done','empty'].includes(r.phase)&&
+    (session.admin===b.admin||r.players.some(p=>p.key===b.key))
+   return send({recoverable})
+  }
+  if(!session)return send({phase:'entry'})
+  session.last=Date.now()
+  const {room,view,action,expire}=session.game
+  const owner=b.admin===session.admin
+  // A display may be the only open client. Commit deadline transitions
+  // before processing a stale input, even if its revision is rejected.
+  if(!session.paused){
+   const rev=room.rev
+   expire()
+   if(room.rev!==rev){
+    try{persist();save(session)}catch{room.phase='empty';room.storage=true;room.rev++}
+   }
+  }
+  // A host can privately hand a seat back to a player on another device.
+  if(b.op==='ticket'||b.op==='rejoin'){
+   check(!session.paused&&!['lobby','done','empty'].includes(room.phase),'No hay una partida activa.')
+   session.tickets??=new Map()
+   if(b.op==='ticket'){
+    check(owner)
+    const p=room.players.find(x=>x.id===b.player)
+    check(p,'Jugador no encontrado')
+    const pin=randomUUID().slice(0,8).toUpperCase()
+    session.tickets.set(p.id,{pin,until:Date.now()+300000})
+    return send({pin,name:p.name})
+   }
+   const pin=String(b.pin||'').trim().toUpperCase()
+   const p=room.players.find(x=>{
+    const t=session.tickets.get(x.id)
+    return t&&t.until>Date.now()&&t.pin===pin
+   })
+   check(p,'Código de regreso incorrecto o caducado.')
+   session.tickets.delete(p.id)
+   p.key=randomUUID();room.rev++
+   save(session)
+   return send({...view(false,p.key,b.code),key:p.key})
+  }
+  if(b.op==='watch'){
+   session.watched=Date.now()
+   if(session.paused)return send({phase:'paused',mode:room.mode,names:room.names,scores:room.scores})
+   return send(tvView(room,view(true),addresses))
+  }
+  if(session.paused){
+   if(b.op==='resume'&&owner){
+    resume(session);save(session)
+   }else{
+    const p=room.players.find(x=>x.key===b.key)
+    return send({phase:'paused',code:b.code,host:owner,me:p?.name,mode:room.mode,stage:room.stage,rev:room.rev,names:room.names,scores:room.scores})
+   }
+  }
+  const tv=Date.now()-(session.watched||0)<4000
+  if(b.op==='go'&&room.stage===5&&room.phase==='ready')check(tv,'El tablero sale en el plató. Ábrelo antes de empezar.')
+  const late=room.phase==='summary'&&room.reason==='timeout'&&b.op==='solve'&&room.stage===1&&b.key===room.active.key
+  const key=b.op&&b.op!=='resume'&&!late?action(b,owner):null
+  if(b.op==='reset'||b.op==='repeat')session.tickets?.clear()
+  if(photo&&key)room.players.find(p=>p.key===key).portrait={id:randomUUID(),data:photo}
+  try{persist();save(session)}catch{
+   room.phase='empty';room.storage=true;room.rev++
+  }
+  const shown=view(owner,key||b.key,b.code)
+  if(shown.stage===5)shown.tv=tv
+  send({...shown,key})
+ }catch(e){send({error:e.message})}
+})
+server.on('error',error=>{
+ if(error.code==='EADDRINUSE' && port!==0){
+  console.warn('El puerto '+port+' está ocupado. Buscando otro libre…')
+  port=0
+  server.listen(0,'0.0.0.0')
+  return
+ }
+ console.error('No se pudo iniciar Jaleoo:',error.message)
+ process.exitCode=1
+})
+server.once('listening',()=>{
+ port=server.address().port
+ const url='http://127.0.0.1:'+port
+ console.log('Jaleoo '+url)
+ if(process.argv.includes('--open')&&process.platform==='win32'){
+  require('node:child_process').execFile('cmd.exe',['/d','/c','start','',url],{windowsHide:true},error=>{
+   if(error)console.log('Abre esta dirección en el navegador: '+url)
+  })
+ }
+})
+server.listen(port,'0.0.0.0')

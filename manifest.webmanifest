@@ -1,0 +1,23 @@
+{
+  "name": "Jaleoo",
+  "short_name": "Jaleoo",
+  "lang": "es",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1f50ea",
+  "theme_color": "#1f50ea",
+  "icons": [
+    {
+      "src": "/jaleoo-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/jaleoo-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
