@@ -14,6 +14,10 @@ Extrae el ZIP completo. Con Node.js 20 o posterior instalado, haz doble clic en 
 6. Los jugadores utilizan sus pantallas. El anfitrión pasa de turno y confirma los finalistas. Puedes simular aciertos en Mímica y La Puja cuando no tengas compañeros. No enseñes las respuestas a quien debe adivinar.
 7. Si la página se desconecta, vuelve a la misma pestaña. El reloj sigue en marcha. Volver a la sala reinicia la partida. Ctrl+C detiene el servidor. Al reiniciarlo en la misma carpeta, el anfitrión puede reanudar las partidas guardadas.
 
+### Dirección jaleoo.local
+
+Con el servidor encendido, el QR lleva a `http://jaleoo.local` en lugar de a una dirección con números. Si un móvil no la abre (por ejemplo, Android anterior a la versión 12), elige la dirección con números en «Dirección del QR», en la sala de espera del portátil. Al arrancar con «Iniciar Jaleoo.bat», el portátil también abre `http://jaleoo.local`. Para instalar Jaleoo o jugar en el portátil con el servidor apagado, abre en su lugar `http://127.0.0.1:3210`: el navegador solo lo permite ahí. Las estadísticas y ajustes guardados en una dirección no aparecen en la otra. Hace falta que el puerto 80 esté libre y que Windows deje a Node.js usar la red privada; si no, todo funciona como antes, con la dirección numérica.
+
 ## En un único dispositivo
 
 Elige Jugar en un dispositivo o abre local.html directamente. Introduce nombres separados por comas. Pasa el dispositivo en cada turno. En La Puja miran los portavoces juntos. En El infiltrado cada persona ve su papel y vota en privado. La aplicación local no necesita servidor y no muestra opciones de red.
@@ -36,7 +40,7 @@ Las pruebas individuales se promedian al final de cada bloque. Gran Jaleoo suma 
 
 ## Red y almacenamiento
 
-Solo para una red de confianza. El servidor escucha por HTTP sin cifrado en las interfaces del portátil. No abras puertos al exterior. Si Windows pide permiso, utiliza una red privada de confianza. Si la zona wifi aísla los móviles, prueba la wifi doméstica. Si hay varias direcciones, selecciona la que corresponda a la wifi en el desplegable del portátil. Los archivos de .jaleoo-rooms contienen los nombres, datos de acceso y el estado de las partidas. Las salas caducan tras seis horas de inactividad y se eliminan al arrancar o durante la limpieza periódica. Los resultados no se sincronizan en la nube.
+Solo para una red de confianza. El servidor rechaza equipos de fuera de tu red y direcciones que no sean las suyas (por eso tampoco funciona a través de un túnel), bloquea durante un minuto a quien pruebe 20 códigos equivocados y admite 60 jugadores por sala y 30 salas nuevas cada diez minutos. El servidor escucha por HTTP sin cifrado en las interfaces del portátil. No abras puertos al exterior. Si Windows pide permiso, utiliza una red privada de confianza. Si la zona wifi aísla los móviles, prueba la wifi doméstica. Si hay varias direcciones, selecciona la que corresponda a la wifi en el desplegable del portátil. Los archivos de .jaleoo-rooms contienen los nombres, datos de acceso y el estado de las partidas. Las salas caducan tras seis horas de inactividad y se eliminan al arrancar o durante la limpieza periódica. Los resultados no se sincronizan en la nube.
 
 ## Desarrollo
 

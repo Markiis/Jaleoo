@@ -2,7 +2,10 @@ const http=require('node:http'),os=require('node:os'),fs=require('node:fs')
 const {randomUUID,randomInt}=require('node:crypto')
 const QR=require('./qr'),{words,panels,mimeGroups}=require('./data')
 let port=Number(process.env.PORT||3210)
-const addresses=()=>Object.values(os.networkInterfaces()).flat().filter(i=>i.family==='IPv4'&&!i.internal&&!i.address.startsWith('169.254.')).map(i=>i.address)
+// Con el puerto 80 y mDNS en marcha, jaleoo.local va delante de las direcciones IP.
+let named=false
+const ips=()=>Object.values(os.networkInterfaces()).flat().filter(i=>i.family==='IPv4'&&!i.internal&&!i.address.startsWith('169.254.')).map(i=>i.address)
+const addresses=()=>{const list=ips();return named&&list.length?['jaleoo.local',...list]:list}
 function qr(url){
  const q=new QR(4,1);q.addData(url);q.make()
  const w=q.getModuleCount()+8
@@ -12,6 +15,10 @@ function qr(url){
 }
 
 const createEngine=require('./engine'),tvView=require('./tele')
+const {local,known,limiter}=require('./guard')
+// Códigos equivocados y salas nuevas, por dirección.
+const guesses=limiter(20,60000),creations=limiter(30,600000)
+const SLOW='Demasiados intentos. Espera un minuto.'
 const path=require('node:path')
 const historyFile=path.join(__dirname,'.jaleoo-history.json')
 const historyData=process.env.JALEOO_TEST!=='1'&&fs.existsSync(historyFile)?JSON.parse(fs.readFileSync(historyFile,'utf8')):{}
@@ -53,7 +60,12 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  const send=(data,type='application/json')=>{res.setHeader('Content-Type',type+'; charset=utf-8');res.end(type==='application/json'?JSON.stringify(data):data)}
  try{
-  const url=new URL(req.url,'http://localhost'),host=req.socket.remoteAddress==='127.0.0.1'
+  const from=req.socket.remoteAddress
+  if(!local(from)||!known(req.headers.host)){res.writeHead(403,{'Content-Type':'text/plain; charset=utf-8'});return res.end('Abre Jaleoo con la dirección que sale en pantalla, desde la misma wifi.')}
+  res.setHeader('X-Content-Type-Options','nosniff')
+  const url=new URL(req.url,'http://localhost'),host=from==='127.0.0.1'
+  // /dj se enmarca desde otro nombre del mismo equipo (ver djHost en app.js).
+  if(url.pathname!=='/dj')res.setHeader('X-Frame-Options','SAMEORIGIN')
   if(url.pathname==='/guia.mp4'){
    const file=path.join(__dirname,'guia.mp4'),size=fs.statSync(file).size
    const range=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range||'')
@@ -79,22 +91,23 @@ const server=http.createServer(async(req,res)=>{
   if(url.pathname==='/health'&&req.method==='HEAD'){res.writeHead(204);return res.end()}
   if(Object.hasOwn(files,url.pathname))return send(fs.readFileSync(__dirname+'/'+files[url.pathname]),url.pathname==='/studio.css'?'text/css':url.pathname==='/app.js'?'text/javascript':'text/html')
   if(url.pathname==='/qr'){
-   const id=url.searchParams.get('sala');check(rooms.has(id))
+   const id=url.searchParams.get('sala');check(!guesses.full(from),SLOW)
+   if(!rooms.has(id))guesses.hit(from)
+   check(rooms.has(id))
    const ip=url.searchParams.get('ip');check(addresses().includes(ip))
-   return send(qr('http://'+ip+':'+port+'/?sala='+id),'image/svg+xml')
+   return send(qr('http://'+ip+(ip.endsWith('.local')?'':':'+port)+'/?sala='+id),'image/svg+xml')
   }
   if(url.pathname==='/foto'){
    const p=rooms.get(url.searchParams.get('sala'))?.game.room.players.find(x=>x.portrait&&x.portrait.id===url.searchParams.get('id'))
    if(!p){res.writeHead(404);return res.end()}
    res.setHeader('Content-Type','image/png')
    res.setHeader('Cross-Origin-Resource-Policy','same-origin')
-   res.setHeader('X-Content-Type-Options','nosniff')
    return res.end(p.portrait.data)
   }
   const withPhoto=url.pathname==='/api/foto'
   check((withPhoto||url.pathname==='/api')&&req.method==='POST'&&req.headers['content-type']==='application/json')
   check(!req.headers.origin||req.headers.origin==='http://'+req.headers.host)
-  if(host)check(['127.0.0.1','localhost'].some(h=>req.headers.host===h+':'+port))
+  if(host)check(['127.0.0.1','localhost'].some(h=>req.headers.host===h+':'+port||named&&req.headers.host===h))
   let raw='';for await(const chunk of req){raw+=chunk;check(raw.length<(withPhoto?69632:4096))}
 
   const b=JSON.parse(raw)
@@ -102,6 +115,8 @@ const server=http.createServer(async(req,res)=>{
   const photo=withPhoto?portrait(b.photo):null
   if(b.op==='create'){
    check(Number.isInteger(b.mode)&&b.mode>=-1&&b.mode<=9)
+   check(!creations.full(from),'Demasiadas salas nuevas. Espera unos minutos.')
+   creations.hit(from)
    let id;do{id=String(randomInt(100000,1000000))}while(rooms.has(id))
    const game=makeGame(id,b.mode,b.program)
    const admin=randomUUID()
@@ -118,7 +133,10 @@ const server=http.createServer(async(req,res)=>{
     (session.admin===b.admin||r.players.some(p=>p.key===b.key))
    return send({recoverable})
   }
-  if(!session)return send({phase:'entry'})
+  // Tras muchos fallos solo pasan quienes ya tienen llave: así no se pueden adivinar códigos.
+  const inside=!!session&&(session.admin===b.admin||!!b.key&&session.game.room.players.some(p=>p.key===b.key))
+  check(inside||!guesses.full(from),SLOW)
+  if(!session){guesses.hit(from);return send({phase:'entry'})}
   session.last=Date.now()
   const {room,view,action,expire}=session.game
   const owner=b.admin===session.admin
@@ -148,6 +166,7 @@ const server=http.createServer(async(req,res)=>{
     const t=session.tickets.get(x.id)
     return t&&t.until>Date.now()&&t.pin===pin
    })
+   if(!p)guesses.hit(from)
    check(p,'Código de regreso incorrecto o caducado.')
    session.tickets.delete(p.id)
    p.key=randomUUID();room.rev++
@@ -167,6 +186,7 @@ const server=http.createServer(async(req,res)=>{
     return send({phase:'paused',code:b.code,host:owner,me:p?.name,mode:room.mode,stage:room.stage,rev:room.rev,names:room.names,scores:room.scores})
    }
   }
+  if(b.op==='join')check(room.players.length<60,'La sala está llena.')
   const tv=Date.now()-(session.watched||0)<4000
   if(b.op==='go'&&room.stage===5&&room.phase==='ready')check(tv,'El tablero sale en el plató. Ábrelo antes de empezar.')
   const late=room.phase==='summary'&&room.reason==='timeout'&&b.op==='solve'&&room.stage===1&&b.key===room.active.key
@@ -195,10 +215,21 @@ server.once('listening',()=>{
  port=server.address().port
  const url='http://127.0.0.1:'+port
  console.log('Jaleoo '+url)
- if(process.argv.includes('--open')&&process.platform==='win32'){
-  require('node:child_process').execFile('cmd.exe',['/d','/c','start','',url],{windowsHide:true},error=>{
-   if(error)console.log('Abre esta dirección en el navegador: '+url)
+ let opened=false
+ const open=address=>{
+  if(opened||!process.argv.includes('--open')||process.platform!=='win32')return
+  opened=true
+  require('node:child_process').execFile('cmd.exe',['/d','/c','start','',address],{windowsHide:true},error=>{
+   if(error)console.log('Abre esta dirección en el navegador: '+address)
   })
  }
+ if(process.env.JALEOO_TEST==='1')return open(url)
+ // Sin el puerto 80, sin mDNS o sin red todo sigue como antes: por dirección IP.
+ const web=http.createServer(server.listeners('request')[0])
+ web.on('error',()=>{console.log('El puerto 80 está ocupado: se usará la dirección IP.');open(url)})
+ web.listen(80,'0.0.0.0',()=>require('./mdns').start(()=>{
+  named=true;console.log('Móviles y portátil: http://jaleoo.local')
+  open(ips().length?'http://jaleoo.local':url)
+ },()=>open(url)))
 })
 server.listen(port,'0.0.0.0')

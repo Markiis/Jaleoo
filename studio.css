@@ -513,7 +513,7 @@ body:has(#connection:not([hidden])) main{padding-bottom:7rem}
 .scorecard h2,.award b,.roundWin strong{animation:pop .38s var(--out)}
 @keyframes pop{from{opacity:.3;transform:scale(.9)}}
 @media(prefers-reduced-motion:reduce){
- html:not([data-motion=on]) *,html:not([data-motion=on]) ::before,html:not([data-motion=on]) ::after{animation:none!important;transition:none!important}
+ html:not([data-motion=on]) :not(.home .logo *),html:not([data-motion=on]) :not(.home .logo *)::before,html:not([data-motion=on]) :not(.home .logo *)::after{animation:none!important;transition:none!important}
 }
 html[data-motion=off] *,html[data-motion=off] ::before,html[data-motion=off] ::after{animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){.turnCast{display:none}}

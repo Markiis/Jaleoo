@@ -47,7 +47,7 @@ JavaScript, HTML y CSS, con Node.js para las salas. **No tiene ninguna dependenc
 
 ### Accesibilidad
 
-El contraste de cada decorado se comprueba con una prueba automática. Se respeta la preferencia de movimiento reducido, el foco del teclado se conserva al cambiar de pantalla, cada turno tiene un título para los lectores de pantalla, el panel se distingue en el modo de alto contraste de Windows y la muestra se puede pausar.
+El contraste de cada decorado se comprueba con una prueba automática. Se respeta la preferencia de movimiento reducido (solo siguen moviéndose las luces de la rueda del inicio, que se paran en Ajustes), el foco del teclado se conserva al cambiar de pantalla, cada turno tiene un título para los lectores de pantalla, el panel se distingue en el modo de alto contraste de Windows y la muestra se puede pausar.
 
 ### Lo que aprendí
 

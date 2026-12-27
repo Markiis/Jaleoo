@@ -55,8 +55,8 @@ function lobby(s,reset){
  const host=s.host
  const infoOpen=app.querySelector?.("#roomInfo")?.checked
  if(!s.ips?.includes(ip))ip=s.ips?.[0]
- const link='http://'+ip+':'+location.port+'/?sala='+s.code
- const invite=ip?`<aside class="invite"><img alt="Escanea para unirte a la sala" src="/qr?ip=${ip}&sala=${s.code}"><span class="badge">Código de sala</span><strong>${s.code.slice(0,3)} ${s.code.slice(3)}</strong><p>Escanea el QR con tu móvil en la misma red wifi.</p><details><summary>Conexión manual</summary><code>${link}</code></details>${s.ips.length>1?'<label>Red del portátil<select id="ip">'+s.ips.map(x=>'<option '+(x===ip?'selected':'')+'>'+x+'</option>').join('')+'</select></label>':''}</aside>`:'<aside class="invite">Conecta el portátil a la wifi de los jugadores.</aside>'
+ const link='http://'+ip+(ip?.endsWith('.local')?'':':'+location.port)+'/?sala='+s.code
+ const invite=ip?`<aside class="invite"><img alt="Escanea para unirte a la sala" src="/qr?ip=${ip}&sala=${s.code}"><span class="badge">Código de sala</span><strong>${s.code.slice(0,3)} ${s.code.slice(3)}</strong><p>Escanea el QR con tu móvil en la misma red wifi.</p><details><summary>Conexión manual</summary><code>${link}</code></details>${s.ips.length>1?'<label>Dirección del QR<select id="ip">'+s.ips.map(x=>'<option '+(x===ip?'selected':'')+'>'+x+'</option>').join('')+'</select></label>':''}</aside>`:'<aside class="invite">Conecta el portátil a la wifi de los jugadores.</aside>'
  const groups=[0,1].map(t=>s.players.filter(p=>p.team===t))
  const music=s.mode===9||s.program?.includes(9)
  const spy=s.mode===8,duo=!music&&!spy&&s.players.length===2
@@ -707,7 +707,7 @@ function refreshPreferences(){
  document.querySelector('#phoneChoice').hidden=offline
  movement.value=motionMode
  effects.value=soundOn?'yes':'no'
- document.querySelector('#motion-info').textContent=motionMode==='auto'&&!motionAllowed()?'Tu dispositivo reduce el movimiento. Elige «Activadas» para ver el giro de Jaleoo.':'Los cambios se guardan en este dispositivo.'
+ document.querySelector('#motion-info').textContent=motionMode==='auto'&&!motionAllowed()?'Tu dispositivo reduce el movimiento. Elige «Activadas» para ver todas las animaciones.':'Los cambios se guardan en este dispositivo.'
 }
 function openPreferences(){
  refreshPreferences()

@@ -2,7 +2,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
 const {spawn}=require('node:child_process'),{once}=require('node:events')
 const assert=require('node:assert/strict')
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'jaleoo-restart-'))
-for(const f of ['server.js','tele.js','music.js','canciones.json','pistas-musica.json','rooms.js','engine.js','ladder.js','variety.js','auction.js','data.js','favicon.svg','qr'])fs.cpSync(path.join(__dirname,f),path.join(temp,f),{recursive:true})
+for(const f of ['server.js','mdns.js','guard.js','tele.js','music.js','canciones.json','pistas-musica.json','rooms.js','engine.js','ladder.js','variety.js','auction.js','data.js','favicon.svg','qr'])fs.cpSync(path.join(__dirname,f),path.join(temp,f),{recursive:true})
 let proc,url,port='0'
 async function start(){
  proc=spawn(process.execPath,['server.js'],{cwd:temp,env:{...process.env,PORT:port,JALEOO_TEST:'0'},windowsHide:true})

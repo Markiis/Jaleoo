@@ -42,3 +42,8 @@ for(const mode of [0,-1]){
  }
 }
 console.log('OK: navegación selectiva y siete cambios de prueba')
+// Con «Automáticas», las luces de la rueda se mueven aunque el sistema reduzca el movimiento. Solo las para «Desactivadas».
+const css=fs.readFileSync(__dirname+'/studio.css','utf8')
+const still=css.match(/@media\(prefers-reduced-motion:reduce\)\{\n([^\n]*animation:none[^\n]*)\n/)[1]
+assert(still.split(',').every(part=>part.includes(':not(.home .logo *)')),'La rueda se para con el movimiento reducido')
+assert(css.includes('html[data-motion=off] *,'))
