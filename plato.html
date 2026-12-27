@@ -95,7 +95,7 @@ function render(s){
  const key=JSON.stringify({...s,ms:undefined,cut})
  if(key===last)return
  last=key;clearInterval(flip)
- $('status').textContent='●  En directo · Sala '+code
+ $('status').textContent=s.phase==='entry'?'Sin sala '+code:'●  En directo · Sala '+code
  $('show').textContent=game
  $('round').textContent=s.round&&s.rounds&&(i<7||i===9)?'Ronda '+s.round+' de '+s.rounds:count!=null?count+' participantes':''
  $('scores').innerHTML=names&&mode!==8?names.map((name,t)=>'<div class="team"><span>'+esc(name)+'</span><b>'+Number(scores[t])+'</b></div>').join(''):''

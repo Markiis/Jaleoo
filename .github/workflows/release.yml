@@ -10,8 +10,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
       - run: node build.js
-      - run: node test-web.js && node test-demo.js && node test-local.js
+      - name: Todas las pruebas
+        run: for t in test*.js; do echo "== $t"; timeout 180 node "$t" || exit 1; done
       - run: git archive --prefix=Jaleoo/ --add-file=local.html -o "Jaleoo-$GITHUB_REF_NAME.zip" HEAD . ':!test*' ':!docs' ':!.g*' ':!README.md' ':!AUDITORIA.md'
       - run: gh release create "$GITHUB_REF_NAME" "Jaleoo-$GITHUB_REF_NAME.zip" --title "Jaleoo $GITHUB_REF_NAME" --notes-file .github/notas.md
         env:

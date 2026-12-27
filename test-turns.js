@@ -39,3 +39,5 @@ show({...room,active:'Sara',side:1})
 assert.equal(b.at(-1).children[1].children[0].children[0].src,'/foto?sala=123456&id=abc')
 assert.equal(window.jaleooFace(room,'Pedro'),'')
 assert(window.jaleooFace(room,'Sara').includes('id=abc'))
+// El aviso de un solo jugador se cierra sin errores.
+show({code:'9',stage:0,phase:'ready',active:'Eva',side:1});assert.doesNotThrow(later)

@@ -82,7 +82,7 @@ button,.toplink,.studioLink{
  --lipc:var(--lip);
  display:inline-flex;align-items:center;justify-content:center;gap:.55em;min-height:3rem;min-width:2.75rem;margin:0;padding:.6rem 1.25rem;
  border:0;border-radius:.8rem;background:var(--paper);color:var(--ink);box-shadow:0 .28rem 0 var(--lipc);
- font:750 1.0625rem/1.2 Archivo,system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer;touch-action:manipulation;overflow-wrap:anywhere;
+ font:750 1.0625rem/1.2 Archivo,system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer;touch-action:manipulation;overflow-wrap:break-word;
  transition:transform .14s ease-out,box-shadow .14s ease-out,background-color .16s ease;
 }
 button:not(:disabled):active,.toplink:active,.studioLink:active{transform:translateY(.2rem);box-shadow:0 .08rem 0 var(--lipc)}
@@ -137,7 +137,7 @@ body:has(main.home) #options{display:inline-flex}
 body:has(main.home)>header :is(.logo,.toplink){display:none}
 .logo{display:inline-flex;align-items:center;gap:.18em;font:900 1.75rem/1 Archivo,system-ui,sans-serif;font-stretch:118%;letter-spacing:-.055em;margin:0}
 .logo>i{width:1.15em;aspect-ratio:1;flex:none;border-radius:50%;background:radial-gradient(circle,var(--coral) 17%,transparent 18%),radial-gradient(circle,var(--azul) 24%,#fff 26%) 0 0/50% 50%}
-main>.logo{font-size:clamp(2.6rem,13vw,4.5rem);justify-content:center}
+main>.logo{font-size:min(clamp(2.6rem,13vw,4.5rem),19vw);justify-content:center}
 .slogan{font-size:1.15rem;font-weight:700}
 .live{display:flex;align-items:center;gap:.45rem;font-size:1rem;font-weight:650;white-space:nowrap}
 .live::before{content:"";width:.7rem;height:.7rem;border-radius:50%;background:#5dffb0;box-shadow:0 0 0 .18rem #0d123866}
@@ -154,7 +154,7 @@ main>.logo{font-size:clamp(2.6rem,13vw,4.5rem);justify-content:center}
 main{flex:1 0 auto;width:min(100% - 2rem,64rem);margin-inline:auto;padding-block:.75rem 1.25rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem}
 main p{max-width:62ch}
 main>button{width:min(100%,26rem)}
-:is(main,.resultMain,.finalText)>.primary{min-height:3.6rem;font-size:1.25rem;padding-inline:2rem}
+:is(main,.resultMain,.finalText)>.primary{min-height:3.6rem;font-size:1.25rem;padding-inline:min(2rem,6vw)}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;width:100%}
 .tag{display:flex;align-items:center;justify-content:center;gap:.6rem}
 .tag .glyph{width:2rem;height:2rem}
@@ -170,7 +170,7 @@ main.ready>p{font-size:1.2rem}
  color:var(--ink);border:.55rem dotted var(--sun);border-radius:1.5rem;
  background:linear-gradient(#fff,#fff) padding-box,var(--ink) border-box;box-shadow:0 .55rem 0 #0d123866;
 }
-.screen h1{font-size:clamp(2rem,10cqw,5rem)}
+.screen h1{font-size:min(clamp(2rem,10cqw,5rem),17cqw)}
 .screen .rebus-theme,.screen p{color:var(--muted)}
 .question{font-size:clamp(1.35rem,5cqw,2.6rem);line-height:1.15;font-weight:850;font-stretch:98%}
 .question.rebus-clue{font-size:clamp(2.6rem,14cqw,6rem);line-height:1.2;letter-spacing:.04em}
@@ -378,7 +378,7 @@ main.home>[data-op=recover]{margin-top:.6rem}
 
 /* Catálogo: un decorado por prueba */
 main.library{width:min(100% - 2rem,76rem);align-items:stretch;gap:1.2rem}
-.toprow{display:flex;align-items:center;justify-content:space-between;gap:1rem;width:100%;text-align:left}
+.toprow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;width:100%;text-align:left}
 .toprow button{width:auto;flex:none}
 .catalog{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1.1rem .9rem}
 .catalog button{display:grid;align-content:center;justify-items:center;gap:.6rem;min-height:clamp(8rem,29vh,16rem);padding:1rem .6rem;border-radius:1.2rem;background:radial-gradient(ellipse at 50% 20%,var(--hi),var(--set));color:#fff;box-shadow:inset 0 0 0 .2rem #ffffffd9,0 .45rem 0 var(--ink)}
@@ -425,7 +425,7 @@ dialog button:not(.primary){background:var(--tint)}
 
 /* Sala de espera */
 main.lobby{width:min(100% - 2rem,76rem)}
-.heading{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left}
+.heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;width:100%;text-align:left}
 .roomActions{display:flex;flex-wrap:wrap;gap:.7rem;width:100%}
 .lobby>p{width:100%;max-width:none;text-align:left}
 .board{display:grid;grid-template-columns:minmax(15rem,19rem) minmax(0,1fr);gap:1.2rem;width:100%;align-items:start}
@@ -437,7 +437,7 @@ main.lobby{width:min(100% - 2rem,76rem)}
 .invite code{font-size:1rem;overflow-wrap:anywhere;user-select:all}
 .invite label{width:100%;text-align:left}
 .roster{display:grid;gap:.8rem;min-width:0;width:100%}
-.teamTitle{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.teamTitle{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem}
 .teamTitle .label{display:flex;align-items:center;gap:.5rem}
 .roster section{padding:.9rem;min-width:0;background:var(--azul);color:#fff}
 .roster section+section{background:var(--coral);color:var(--ink)}
@@ -450,7 +450,7 @@ main.lobby{width:min(100% - 2rem,76rem)}
 .vacant{box-shadow:inset 0 0 0 2px currentColor;font-weight:600}
 .vacant i{background:none;color:inherit;font-size:1.4rem}
 .controls{display:flex;align-items:center;justify-content:space-between;gap:1rem;width:100%;text-align:left}
-.controls .primary{flex:none;min-height:3.6rem;padding-inline:2rem;font-size:1.25rem}
+.controls .primary{flex:none;min-height:3.6rem;padding-inline:min(2rem,6vw);font-size:1.25rem}
 .infoToggle{display:none}
 .playerFace{width:2.4rem;height:2.4rem;border-radius:50%;object-fit:cover;vertical-align:middle;flex:none;margin-right:.4rem}
 .photoChoice{display:flex;align-items:center;gap:.9rem}
@@ -808,3 +808,61 @@ body.tv{height:100vh;height:100dvh;font-size:1.25rem}
  .tv .fact{font-size:1.1rem;padding-block:.4rem}
  .tv .podium{padding:.6rem 1.2rem}
 }
+
+/* Letra grande (hasta el 200 %): los botones reparten en líneas sin partir palabras. */
+@media(max-width:480px){.launchActions button,.calls button,.auction-actions button,button.primary{flex-wrap:wrap;padding-inline:min(1.25rem,3vw)}}
+@media(max-width:740px){.calls{grid-template-columns:minmax(min-content,1.6fr) minmax(min-content,1fr)}}
+@media(max-width:740px){
+ body:not(.tv)>header{flex-wrap:wrap}
+ body>header #options{flex-shrink:0}
+}
+@media(max-width:740px) and (orientation:portrait){
+ /* Dos columnas como mucho; una si las palabras no caben. */
+ .catalog{grid-template-columns:repeat(auto-fit,minmax(max(8.2rem,40%),1fr))}
+ .catalog button{padding-inline:.2rem}
+}
+/* Móviles y tabletas en vertical: el inicio cabe junto a los consejos. */
+@media(max-width:900px) and (max-height:1040px) and (orientation:portrait){
+ .footCopy{font-size:.95rem}
+ .footBand{padding-block:.2rem;gap:.6rem}
+ .launch{gap:.8rem}
+}
+@media(max-width:740px) and (max-height:860px) and (orientation:portrait){
+ .home .logo{font-size:min(19vw,10.5vh)}
+ .home .logo>i{width:min(54vw,25vh)}
+ .launchActions{gap:.7rem}
+ .launchActions button{min-height:clamp(3.2rem,7.6vh,5rem)}
+ .catalog{row-gap:.6rem}
+ .catalog button{min-height:clamp(4.4rem,8.8vh,8rem);gap:.2rem;padding-block:.3rem}
+ .catalog .glyph{width:clamp(2rem,4vh,3.2rem)}
+}
+@media(max-width:740px) and (max-height:700px){
+ #app:is(.menu,.entry,.lobby,.done):not(.film)+#footGuide{display:none}
+}
+
+/* Con letra grande, marcador y nombre del turno pasan a dos líneas en vez de cortarse. */
+#scorebug{flex-wrap:wrap;justify-content:center;max-width:100%}
+@media(max-width:740px){
+ .chyron{flex-wrap:wrap}
+ .chyron>span,.chyron>small{flex:1 0 auto;max-width:100%}
+}
+@media(max-width:740px){
+ .roster{grid-template-columns:minmax(0,1fr)}
+ .roster .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr))}
+}
+
+/* Una palabra larga se parte antes que ensanchar la pantalla. */
+.screen{min-width:0;max-width:100%}
+.screen :is(h1,p){max-width:100%;overflow-wrap:anywhere}
+
+/* El reloj no se come la fila del nombre con letra grande. */
+@media(max-width:740px){
+ body:not(.tv) #left,body:not(.tv) #clock{width:min(4.6rem,28vw);font-size:min(1.45rem,8.5vw)}
+ main:is(.play,.observe):not(.grandStage){column-gap:min(1rem,3vw)}
+}
+
+/* Foto opcional: el campo real queda encima, invisible, y se puede usar con teclado. */
+.filePick{position:relative}
+.filePick span{display:flex;align-items:center;justify-content:center;min-height:2.75rem;padding:.4rem .8rem;border:2px solid var(--line);border-radius:.8rem;font-weight:750}
+.filePick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.filePick:focus-within span{outline:3px solid var(--azul);outline-offset:2px}

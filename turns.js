@@ -62,6 +62,6 @@
   close()
   previous=current
   // Primero los rivales y después quién abre.
-  if(intro)show(players,s.names,s,pair?'Se enfrentan':'Turno de',pair&&one&&(()=>show(one,s.names,s,'Empieza')))
+  if(intro)show(players,s.names,s,pair?'Se enfrentan':'Turno de',pair&&one?()=>show(one,s.names,s,'Empieza'):undefined)
  }
 })()

@@ -2,7 +2,7 @@
 
 ## Empezar en Windows
 
-Extrae el ZIP completo. Con Node.js 20 o posterior instalado, haz doble clic en «Iniciar Jaleoo.bat». También puedes ejecutar node server.js y abrir en el portátil la dirección indicada en la consola. No hay que instalar paquetes ni contratar alojamiento. Si el puerto 3210 está ocupado, el servidor utiliza otro libre.
+Extrae el ZIP completo. Con Node.js 24 o posterior instalado, haz doble clic en «Iniciar Jaleoo.bat». También puedes ejecutar node server.js y abrir en el portátil la dirección indicada en la consola. No hay que instalar paquetes ni contratar alojamiento. Si el puerto 3210 está ocupado, el servidor utiliza otro libre.
 
 ## Jugar con el portátil y dos móviles
 
@@ -11,7 +11,7 @@ Extrae el ZIP completo. Con Node.js 20 o posterior instalado, haz doble clic en 
 3. Pulsa Crear sala. El dispositivo que crea la sala dirige la partida y puede jugar con «Participar también».
 4. Escanea el QR con cada móvil. También puedes abrir en cada uno la dirección de la red local que aparece en Conexión manual, sin la parte ?sala=..., pulsar Unirme a una sala e introducir los seis dígitos. El código solo funciona dentro del mismo servidor.
 5. Introduce dos nombres distintos. Coloca uno en cada equipo y pulsa Ensayar con 2 móviles. Para competir normalmente se necesitan dos personas por equipo. El infiltrado se juega con tres o más participantes, sin equipos.
-6. Los jugadores utilizan sus pantallas. El anfitrión pasa de turno y confirma los finalistas. Puedes simular aciertos en Mímica y La Puja cuando no tengas compañeros. No enseñes las respuestas a quien debe adivinar.
+6. Los jugadores utilizan sus pantallas; en Android el móvil vibra cuando llega tu turno. El anfitrión pasa de turno y confirma los finalistas. Puedes simular aciertos en Mímica y La Puja cuando no tengas compañeros. No enseñes las respuestas a quien debe adivinar.
 7. Si la página se desconecta, vuelve a la misma pestaña. El reloj sigue en marcha. Volver a la sala reinicia la partida. Ctrl+C detiene el servidor. Al reiniciarlo en la misma carpeta, el anfitrión puede reanudar las partidas guardadas.
 
 ### Dirección jaleoo.local
@@ -40,7 +40,7 @@ Las pruebas individuales se promedian al final de cada bloque. Gran Jaleoo suma 
 
 ## Red y almacenamiento
 
-Solo para una red de confianza. El servidor rechaza equipos de fuera de tu red y direcciones que no sean las suyas (por eso tampoco funciona a través de un túnel), bloquea durante un minuto a quien pruebe 20 códigos equivocados y admite 60 jugadores por sala y 30 salas nuevas cada diez minutos. El servidor escucha por HTTP sin cifrado en las interfaces del portátil. No abras puertos al exterior. Si Windows pide permiso, utiliza una red privada de confianza. Si la zona wifi aísla los móviles, prueba la wifi doméstica. Si hay varias direcciones, selecciona la que corresponda a la wifi en el desplegable del portátil. Los archivos de .jaleoo-rooms contienen los nombres, datos de acceso y el estado de las partidas. Las salas caducan tras seis horas de inactividad y se eliminan al arrancar o durante la limpieza periódica. Los resultados no se sincronizan en la nube.
+Solo para una red de confianza. El servidor rechaza equipos de fuera de tu red y direcciones que no sean las suyas (por eso tampoco funciona a través de un túnel), bloquea durante un minuto a quien pruebe 20 códigos equivocados distintos y admite 60 jugadores por sala y 30 salas nuevas cada diez minutos. El servidor escucha por HTTP sin cifrado en las interfaces del portátil. No abras puertos al exterior. Si Windows pide permiso, utiliza una red privada de confianza. Si la zona wifi aísla los móviles, prueba la wifi doméstica. Si hay varias direcciones, selecciona la que corresponda a la wifi en el desplegable del portátil. Los archivos de .jaleoo-rooms contienen los nombres, datos de acceso y el estado de las partidas. Las salas caducan tras seis horas de inactividad y se eliminan al arrancar o durante la limpieza periódica. Los resultados no se sincronizan en la nube.
 
 ## Desarrollo
 
@@ -75,7 +75,7 @@ El menú consulta al servidor cada 3,5 segundos mientras está visible. El aviso
 
 ## Recuperar una sala tras reiniciar el servidor
 
-El servidor guarda las salas en .jaleoo-rooms dentro de la carpeta de Jaleoo. Guarda cada cambio confirmado y toma una referencia del reloj aproximadamente cada segundo mientras recibe consultas durante un turno. El reloj puede variar alrededor de un segundo. Se descartan las salas tras seis horas de inactividad. Los datos se guardan desde esta versión.
+El servidor guarda las salas en .jaleoo-rooms dentro de la carpeta de Jaleoo. Guarda cada cambio confirmado y toma una referencia del reloj aproximadamente cada segundo mientras recibe consultas durante un turno. El reloj puede variar alrededor de un segundo. Se descartan las salas tras seis horas de inactividad. Para no esperar, el anfitrión puede pulsar «Borrar sala y fotos» en la sala de espera o en los resultados finales: se eliminan en el momento la partida, las fotos y su archivo, y los móviles salen de la sala.
 
 1. Deja abiertas las pestañas de los jugadores y reinicia el servidor en el mismo portátil, desde la misma carpeta y con la misma dirección y puerto.
 2. Si se abre otra pestaña, pulsa «Volver a la sala» en el mismo navegador y perfil. También puedes volver a entrar con el código desde ese navegador. No borres sus datos.
@@ -158,7 +158,7 @@ Si fallan ambos turnos o nadie pulsa, se abre otra carrera con los mismos repres
 Los segundos de inicio saltan las escenas sin música de los videoclips. Se calcularon con los tiempos de letras de LRCLIB (https://lrclib.net) y con los segmentos de SponsorBlock (https://sponsor.ajay.app), cuya licencia CC BY-NC-SA 4.0 no permite el uso comercial. El catálogo guarda solo los segundos, nunca las letras.
 
 ### Foto de jugador
-Al unirte a la sala o pulsar Participar también, puedes elegir una foto. Jaleoo usa un recorte cuadrado central de 128 × 128 y envía solo los píxeles de la miniatura al servidor. Puedes cambiarla o quitarla antes de entrar. La miniatura se guarda en la partida recuperable y es visible para quienes accedan a la sala o al plató. Utiliza una red de confianza y comparte el código únicamente con tu grupo.
+Al unirte a la sala o pulsar Participar también, puedes elegir una foto. Jaleoo usa un recorte cuadrado central de 128 × 128 y envía solo los píxeles de la miniatura al servidor. Puedes cambiarla o quitarla antes de entrar. La miniatura se guarda en la partida recuperable y es visible para quienes accedan a la sala o al plató, hasta que la sala caduque o el anfitrión la borre. Utiliza una red de confianza y comparte el código únicamente con tu grupo.
 
 ### Qué ve el público
 El plató consulta la sala aproximadamente cada 450 ms. Muestra la última acción registrada, nunca borradores. En Jeroglíficos y Escalera puede mostrar la opción elegida en la pregunta anterior, sin calificarla, si no coincide con la nueva pregunta ni con sus opciones. En Testigo solo se indica el avance y el tablero desaparece al terminar la memorización. Las estimaciones de peso y los textos libres se reservan para el cierre de la ronda. En las pruebas de voz se muestran las acciones registradas, sin transcribir el audio. Las pistas oficiales de cada prueba siguen siendo públicas.

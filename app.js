@@ -17,7 +17,7 @@ function face(s,name){return globalThis.window?.jaleooFace?.(s,name)||''}
 function joinForm(s){
  return '<form id="join"><h2>'+(s.host?'Participar también':games[s.mode]||'Gran Jaleoo')+'</h2>'+
  '<label>Tu nombre<input name="name" maxlength="22" required autocomplete="nickname"></label>'+
- '<div class="photoChoice"><canvas hidden width="128" height="128"></canvas><label>Foto opcional<input type="file" id="portrait" accept="image/*"></label><button type="button" class="flat" data-op="clearPhoto" hidden>Quitar</button></div>'+
+ '<div class="photoChoice"><canvas hidden width="128" height="128"></canvas><label class="filePick">Foto opcional<span aria-hidden="true">Elegir foto</span><input type="file" id="portrait" accept="image/*"></label><button type="button" class="flat" data-op="clearPhoto" hidden>Quitar</button></div>'+
  '<p class="photoInfo">La sala y el plató podrán ver tu foto. Se guardará con la partida en el servidor.</p>'+
  '<p><select aria-label="Equipo" name="team"><option value="-1">Asignar equipo</option><option value="0">Equipo azul</option><option value="1">Equipo coral</option></select></p>'+
  '<button type="submit" class="primary">Unirme a la sala '+s.code+'</button>'+(s.host?'<button type="button" class="flat" data-op="cancelJoin">Volver a la sala</button>':'')+'</form>'
@@ -64,11 +64,11 @@ function lobby(s,reset){
  const missing=spy?Math.max(0,3-s.players.length):groups.reduce((n,g)=>n+Math.max(0,2-g.length),0)
  const cards=groups.map((g,i)=>`<section><div class="teamTitle"><h2>${s.names[i]}</h2><b>${g.length}</b></div>${g.map(p=>`<div class="person">${face(s,p.name)||'<i>'+esc([...p.name][0].toUpperCase())+'</i>'}<span>${esc(p.name)}${p.name===s.me?' (tú)':''}</span>${host?['move','remove'].map(op=>`<button data-op="${op}" data-arg="${p.id}" title="${op==='move'?'Cambiar de equipo a':'Quitar a'} ${esc(p.name)}">${icon(op)}</button>`).join(''):''}</div>`).join('')}${'<div class="vacant"><i>+</i>Plaza libre</div>'.repeat(Math.max(0,2-g.length))}</section>`).join('')
  const hint=spy?'Mínimo tres personas. Los equipos no cuentan en este juego.':duo?(balanced?"Ensayo con dos móviles disponible. Para una partida normal hacen falta cuatro jugadores.":"Pulsa Repartir al azar para dejar un móvil por equipo y poder ensayar."):s.players.length<4?'Faltan '+(4-s.players.length)+(s.players.length===3?' jugador':' jugadores')+' para empezar.':missing?'Reparte al menos dos personas por equipo.':'Todo listo para empezar.'
- app.innerHTML=`<div class="heading"><div><div class="badge">${games[s.mode]||"Gran Jaleoo"}${host?'':' · '+s.code}</div><h1>Sala de espera</h1></div>${reset}</div>
+ app.innerHTML=`<div class="heading"><div><div class="badge">${games[s.mode]||"Gran Jaleoo"}${host?'':' · '+s.code}</div><h1>Sala de espera</h1></div></div>
  ${host?'<label class="infoToggle"><input type="checkbox" id="roomInfo" '+(infoOpen?"checked":"")+'> Ver QR y opciones · '+s.code+'</label>':""}
  <div class="roomActions">${studioButton(s.code)}${music?btn('testDJ','Probar sonido y pulsador'):''}${host&&!s.me?btn('hostPlay','Participar también'):''}</div>
  ${s.program?'<p>'+s.program.map(i=>games[i]).join(' · ')+'</p>':''}<div class="${host?'board':''}">${host?invite:''}<div class="roster"><div class="teamTitle"><b class="label">${icon('users')} ${s.players.length} ${s.players.length===1?'jugador':'jugadores'}</b>${host?btn('shuffle','Repartir al azar','','',s.players.length===0):''}</div><div class="grid">${cards}</div></div></div>
- <div class="controls"><p>${host?hint:'Espera a que el anfitrión empiece la partida.'}</p>${host?balanced?btn("practice","Ensayar con 2 móviles","primary"):'<button data-op="start" class="primary" '+(missing?'disabled':'')+'>Empezar partida '+icon('start')+'</button>':''}</div>`
+ <div class="controls"><p>${host?hint:'Espera a que el anfitrión empiece la partida.'}</p>${host?balanced?btn("practice","Ensayar con 2 móviles","primary"):'<button data-op="start" class="primary" '+(missing?'disabled':'')+'>Empezar partida '+icon('start')+'</button>':''}</div>${reset}`
 }
 
 const logo='<div class="logo"><i></i>Jaleoo</div><small class="slogan">Que empiece el lío</small>'
@@ -170,7 +170,7 @@ const roomSession={
  set(name,value){try{sessionStorage.setItem(name,value)}catch{}},
  remove(name){try{sessionStorage.removeItem(name)}catch{}}
 }
-let requestId=0,polling=false,requestStarted=0
+let requestId=0,polling=false,requestStarted=0,myTurn=false
 async function sync(op,extra={}){
  if(busy&&Date.now()-requestStarted>6500){requestId++;busy=false;polling=false}
  if(busy&&!(op&&polling)){if(op){await new Promise(r=>setTimeout(r,120));return sync(op,extra)}return}
@@ -181,6 +181,7 @@ async function sync(op,extra={}){
   const s=await res.json();if(id!==requestId)return
   connection(true)
   if(s.error){if(op!=='buzzDJ')warn(s.error);return}
+  if(s.closed){forgetRoom(code);roomSession.remove('code');state={};await returnHome();warn('Sala y fotos borradas.');return}
   if(s.phase==='entry'){forgetRoom(code);stamp='';warn('Sala no encontrada. Comprueba el código.');entry();return}
   if(s.pin){window.alert('Código de regreso de '+s.name+' · '+s.pin+'\nVálido una vez durante 5 minutos. Compártelo solo con esa persona.');return}
   if(s.admin){admin=s.admin;roomSession.set('host'+s.code,admin)}
@@ -189,6 +190,9 @@ async function sync(op,extra={}){
   if(s.code){code=s.code;roomSession.set('code',code)}
   
   rememberRoom(s)
+  const turn=!!s.mine&&['ready','bid','play'].includes(s.phase)
+  if(turn&&!myTurn)globalThis.navigator?.vibrate?.(200)
+  myTurn=turn
   state=s
   const tag=[s.code,s.rev,s.phase,s.me,s.ips,s.tv].join('/')
   if(tag!==stamp){if(!s.me&&((s.phase==='lobby'&&document.querySelector('#join'))||(!s.host&&document.querySelector('#rejoin')&&!['lobby','done'].includes(s.phase)))&&stamp.startsWith(s.code+'/')){stamp=tag}else{draw(s);stamp=tag}}
@@ -476,8 +480,9 @@ function renderState(s){
  }
  const score='<div class="grid scorecard">'+s.names.map((n,i)=>'<section>'+n+'<h2>'+s.scores[i]+'</h2></section>').join('')+'</div>'
  const reset=s.host&&!offline&&screen!=='local'&&s.phase!=='lobby'?(s.phase==='done'?'':'<details class="recoverSeat"><summary>Recuperar jugador</summary><p>Elige quién ha perdido el acceso. Al usar el código se cerrará su sesión anterior.</p>'+s.players.filter(p=>p.name!==s.me).map(p=>btn('ticket',esc(p.name),'flat',p.id)).join('')+'</details>')+btn('reset','Volver a la sala','flat'):''
- if(s.phase==='lobby')return lobby(s,reset)
- if(s.phase==='done'){app.innerHTML=results(s,score)+reset;return}
+ const wipe=s.host&&!offline&&screen!=='local'?btn('close','Borrar sala y fotos','flat'):''
+ if(s.phase==='lobby')return lobby(s,wipe)
+ if(s.phase==='done'){app.innerHTML=results(s,score)+reset+wipe;return}
  if(s.stage===9){
   app.innerHTML=musicUI(s)+reset
   if(['cueDJ','hintDJ'].includes(s.phase)&&s.video&&s.dj===s.loader&&document.querySelector('#djSlot')?.replaceChildren)loadDJ()
@@ -568,6 +573,7 @@ app.onclick=e=>{
   return localSync(op,{id:arg,letter:arg,choice,rev:state.rev})
  }
  if(op==='reset'&&!confirm(state.phase==='done'?'¿Volver a la sala con los mismos jugadores?':'¿Terminar la partida para todos y volver a la sala? Se perderá el progreso.'))return
+ if(op==='close'&&!confirm('¿Borrar la sala? La partida y las fotos se eliminan para todos.'))return
  if(['void','remove'].includes(op)&&!confirm('¿Confirmas esta acción?'))return
  b.disabled=true;const rev=state.rev
  sync(op,{id:arg,letter:arg,choice,rev}).finally(()=>setTimeout(()=>b.disabled=false,350))
@@ -688,7 +694,6 @@ function updateMixer(){
  const title=soundOn?'Silenciar efectos':'Activar efectos'
  mixer.title=title
  mixer.setAttribute?.('aria-label',title)
- mixer.setAttribute?.('aria-pressed',String(soundOn))
  mixer.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path d="'+(soundOn?'M15 9q3 3 0 6m3-9q6 6 0 12':'M16 9l6 6m-6 0 6-6')+'"/></svg>'
 }
 mixer.onclick=()=>{
@@ -1319,7 +1324,7 @@ function setupFootGuide(){
   'En Desbloquea puedes pedir otra pista, pero ganarás menos puntos.',
   'En A ojo escribe el peso en gramos. Acertar el peso exacto da más puntos.'
  ]
- if(!offline)tips.unshift('Abre el plató en el portátil para que el público pueda seguir la partida.')
+ if(!offline&&!globalThis.window?.matchMedia?.('(max-width:740px)').matches)tips.unshift('Abre el plató en el portátil para que el público pueda seguir la partida.')
  let index=0
  function show(delta){
   index=(index+delta+tips.length)%tips.length

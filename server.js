@@ -32,7 +32,7 @@ function persist(){
  dirty=false
 }
 const makeGame=(id,mode,program)=>createEngine(id,mode,{program,randomInt,randomUUID,addresses,words,panels,mimeGroups,library,auction:require('./auction')})
-const {rooms,save,resume}=require('./rooms')(process.env.JALEOO_TEST==='1'?null:path.join(__dirname,'.jaleoo-rooms'),makeGame)
+const {rooms,save,resume,drop}=require('./rooms')(process.env.JALEOO_TEST==='1'?null:path.join(__dirname,'.jaleoo-rooms'),makeGame)
 function check(condition,msg='Acción no disponible'){if(!condition)throw Error(msg)}
 
 const files={'/dj':'dj.html','/plato':'plato.html','/single.js':'single.js','/studio.css':'studio.css','/':'index.html','/local.html':'local.html','/app.js':'app.js'}
@@ -92,7 +92,7 @@ const server=http.createServer(async(req,res)=>{
   if(Object.hasOwn(files,url.pathname))return send(fs.readFileSync(__dirname+'/'+files[url.pathname]),url.pathname==='/studio.css'?'text/css':url.pathname==='/app.js'?'text/javascript':'text/html')
   if(url.pathname==='/qr'){
    const id=url.searchParams.get('sala');check(!guesses.full(from),SLOW)
-   if(!rooms.has(id))guesses.hit(from)
+   if(!rooms.has(id))guesses.hit(from,id)
    check(rooms.has(id))
    const ip=url.searchParams.get('ip');check(addresses().includes(ip))
    return send(qr('http://'+ip+(ip.endsWith('.local')?'':':'+port)+'/?sala='+id),'image/svg+xml')
@@ -116,8 +116,8 @@ const server=http.createServer(async(req,res)=>{
   if(b.op==='create'){
    check(Number.isInteger(b.mode)&&b.mode>=-1&&b.mode<=9)
    check(!creations.full(from),'Demasiadas salas nuevas. Espera unos minutos.')
-   creations.hit(from)
    let id;do{id=String(randomInt(100000,1000000))}while(rooms.has(id))
+   creations.hit(from,id)
    const game=makeGame(id,b.mode,b.program)
    const admin=randomUUID()
    rooms.set(id,{game,admin,last:Date.now()})
@@ -136,7 +136,8 @@ const server=http.createServer(async(req,res)=>{
   // Tras muchos fallos solo pasan quienes ya tienen llave: así no se pueden adivinar códigos.
   const inside=!!session&&(session.admin===b.admin||!!b.key&&session.game.room.players.some(p=>p.key===b.key))
   check(inside||!guesses.full(from),SLOW)
-  if(!session){guesses.hit(from);return send({phase:'entry'})}
+  if(!session){guesses.hit(from,String(b.code));return send({phase:'entry'})}
+  if(b.op==='close'){check(b.admin===session.admin);drop(b.code);return send({closed:true})}
   session.last=Date.now()
   const {room,view,action,expire}=session.game
   const owner=b.admin===session.admin
@@ -166,7 +167,7 @@ const server=http.createServer(async(req,res)=>{
     const t=session.tickets.get(x.id)
     return t&&t.until>Date.now()&&t.pin===pin
    })
-   if(!p)guesses.hit(from)
+   if(!p)guesses.hit(from,pin)
    check(p,'Código de regreso incorrecto o caducado.')
    session.tickets.delete(p.id)
    p.key=randomUUID();room.rev++

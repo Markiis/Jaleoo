@@ -52,6 +52,6 @@ function roomStore(folder,make){
  setInterval(()=>{for(const [id,x] of rooms)if(Date.now()-x.last>TTL){
   try{drop(id)}catch(e){console.warn(e.message)}
  }},60000).unref()
- return {rooms,save,resume}
+ return {rooms,save,resume,drop}
 }
 module.exports=roomStore

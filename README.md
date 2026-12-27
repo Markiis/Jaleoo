@@ -58,7 +58,7 @@ El contraste de cada decorado se comprueba con una prueba automática. Se respet
 
 ## Probarlo en casa
 
-Con Node.js 20 o posterior:
+Con Node.js 24 o posterior:
 
 ```
 node build.js

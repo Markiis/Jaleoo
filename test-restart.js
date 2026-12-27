@@ -78,6 +78,17 @@ async function main(){
   if(mode===6||mode===7)await player('answer',{id:1})
   console.log('OK',mode,after.phase)
  }
+ // Borrar la sala quita su archivo del disco, también si estaba en pausa tras reiniciar.
+ const file=g=>path.join(temp,'.jaleoo-rooms',g.code+'.bin')
+ const close=async g=>{
+  assert(fs.existsSync(file(g)))
+  assert.equal((await post({op:'close',code:g.code,admin:g.admin})).closed,true)
+  assert(!fs.existsSync(file(g)))
+ }
+ await close(games[0])
+ await stop();await start()
+ await close(games[1])
+ assert.equal((await post({code:games[0].code,admin:games[0].admin})).phase,'entry')
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{
  if(proc)await stop()

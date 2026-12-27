@@ -1,4 +1,4 @@
-const CACHE='jaleoo-local-752258ccf82b'
+const CACHE='jaleoo-local-e92230cf594d'
 const assets=['/local.html','/jaleoo-192.png','/jaleoo-512.png']
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(assets)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',event=>event.waitUntil((async()=>{

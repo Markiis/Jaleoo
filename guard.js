@@ -15,17 +15,17 @@ function known(header,list=cards()){
   list.some(i=>name===i.address||name===i.address.replaceAll('.','-')+'.sslip.io')
 }
 
-// Cuenta por dirección dentro de un plazo.
+// Valores distintos probados por cada dirección dentro de un plazo.
 function limiter(max,ms){
  const seen=new Map()
  return {
-  hit(key,now=Date.now()){
+  hit(key,value,now=Date.now()){
    const e=seen.get(key)
-   if(!e||now>e.until)seen.set(key,{n:1,until:now+ms});else e.n++
+   if(!e||now>e.until)seen.set(key,{values:new Set([value]),until:now+ms});else if(e.values.size<max)e.values.add(value)
   },
   full(key,now=Date.now()){
    const e=seen.get(key)
-   return !!e&&now<=e.until&&e.n>=max
+   return !!e&&now<=e.until&&e.values.size>=max
   }
  }
 }

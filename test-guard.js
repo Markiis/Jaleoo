@@ -9,7 +9,7 @@ for(const ip of ['8.8.8.8','172.32.0.1','203.0.114.1',undefined])assert(!local(i
 for(const h of ['jaleoo.local','localhost:3210','127.0.0.1:3210','203.0.113.10:3210','203-0-113-10.sslip.io:3210'])assert(known(h,cards),h)
 for(const h of ['evil.example','jaleoo.local.evil.example','8-8-8-8.sslip.io',undefined])assert(!known(h,cards),String(h))
 const l=limiter(2,1000)
-l.hit('a',0);assert(!l.full('a',10));l.hit('a',20);assert(l.full('a',30));assert(!l.full('b',30));assert(!l.full('a',2000))
+l.hit('a','1',0);l.hit('a','1',5);assert(!l.full('a',10));l.hit('a','2',20);assert(l.full('a',30));assert(!l.full('b',30));assert(!l.full('a',2000))
 
 async function main(){
  const proc=spawn(process.execPath,['server.js'],{cwd:__dirname,env:{...process.env,PORT:'0',JALEOO_TEST:'1'},windowsHide:true})
@@ -35,8 +35,17 @@ async function main(){
   for(let i=1;i<=60;i++){const r=await api({op:'join',code,name:'J'+i});assert(r.key,r.error);key||=r.key}
   assert.match((await api({op:'join',code,name:'Uno más'})).error,/llena/)
 
+  // Solo el anfitrión borra la sala; después no queda nada.
+  const other=await api({op:'create',mode:0}),guest=await api({op:'join',code:other.code,name:'Invitado'})
+  assert((await api({op:'close',code:other.code,key:guest.key})).error)
+  assert.equal((await api({op:'close',code:other.code,admin:other.admin})).closed,true)
+  assert.equal((await api({code:other.code,admin:other.admin})).phase,'entry')
+
+  // Una tele abierta en una sala que ya no existe insiste con el mismo código: no es adivinar.
   const wrong=code==='111111'?'222222':'111111'
-  for(let i=0;i<20;i++)assert.equal((await api({op:'watch',code:wrong})).phase,'entry')
+  for(let i=0;i<60;i++)assert.equal((await api({op:'watch',code:wrong})).phase,'entry')
+  assert.equal((await api({op:'watch',code})).phase,'lobby')
+  for(let i=0;i<18;i++)assert.equal((await api({op:'watch',code:String(300000+i)===code?'399999':String(300000+i)})).phase,'entry')
   // Bloqueado: ni acierta ni falla quien no tiene llave; jugadores y anfitrión siguen.
   assert.match((await api({op:'watch',code:wrong})).error,/Demasiados/)
   assert.match((await api({op:'watch',code})).error,/Demasiados/)
@@ -44,7 +53,7 @@ async function main(){
   assert.equal((await api({code,key})).phase,'lobby')
   assert.equal((await api({code,admin})).phase,'lobby')
 
-  for(let i=1;i<30;i++)assert((await api({op:'create',mode:0})).code)
+  for(let i=2;i<30;i++)assert((await api({op:'create',mode:0})).code)
   assert.match((await api({op:'create',mode:0})).error,/Demasiadas salas/)
   console.log('OK: solo la red de casa, solo sus nombres, intentos y límites')
  }finally{proc.kill()}
