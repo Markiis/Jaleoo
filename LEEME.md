@@ -18,6 +18,15 @@ Extrae el ZIP completo. Con Node.js 24 o posterior instalado, haz doble clic en 
 
 Con el servidor encendido, el QR lleva a `http://jaleoo.local` en lugar de a una dirección con números. Si un móvil no la abre (por ejemplo, Android anterior a la versión 12), elige la dirección con números en «Dirección del QR», en la sala de espera del portátil. Al arrancar con «Iniciar Jaleoo.bat», el portátil también abre `http://jaleoo.local`. Para instalar Jaleoo o jugar en el portátil con el servidor apagado, abre en su lugar `http://127.0.0.1:3210`: el navegador solo lo permite ahí. Las estadísticas y ajustes guardados en una dirección no aparecen en la otra. Hace falta que el puerto 80 esté libre y que Windows deje a Node.js usar la red privada; si no, todo funciona como antes, con la dirección numérica.
 
+## Imprevistos a mitad de partida
+
+- **Pausa:** el anfitrión pulsa «Pausar partida» y el reloj se detiene en todas las pantallas. «Reanudar partida» sigue donde estaba.
+- **Deshacer:** en Mímica y La Puja, «Deshacer» anula la última pulsación, también si cerró el turno. No sirve si el turno acabó por tiempo.
+- **Entrar tarde:** quien llegue escanea el mismo QR y juega desde el turno siguiente. Si su equipo pasa a ser el mayor, las rondas aumentan desde la prueba siguiente.
+- **Quitar jugador:** si alguien se va, el anfitrión lo quita al momento (antes de empezar su turno) o al terminar el turno en curso. Cada equipo conserva al menos una persona, dos si se juega a Dale al Play.
+- En El infiltrado no se puede entrar ni quitar a nadie a mitad: vuelve a la sala y empieza otra ronda.
+- Mientras esperas, el móvil indica cuándo te toca y cómo va tu equipo.
+
 ## En un único dispositivo
 
 Elige Jugar en un dispositivo o abre local.html directamente. Introduce nombres separados por comas. Pasa el dispositivo en cada turno. En La Puja miran los portavoces juntos. En El infiltrado cada persona ve su papel y vota en privado. La aplicación local no necesita servidor y no muestra opciones de red.

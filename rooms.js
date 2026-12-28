@@ -23,15 +23,8 @@ function roomStore(folder,make){
   session.savedAt=now
  }
  function resume(session){
-  const r=session.game.room
-  const elapsed=Math.max(0,Date.now()-session.savedAt)
-  if(TIMED.includes(r.phase)){
-   if(r.stage===2)r.game.a.end+=elapsed
-   else r.end+=elapsed
-   if(r.extra?.g.since)r.extra.g.since+=elapsed
-  }
-  if(r.stage===9&&r.phase==='listenDJ'&&!(r.extra.g.hint>=2)){r.phase=r.extra.g.side==null?'cueDJ':'replyDJ';r.end=r.phase==='cueDJ'?0:Date.now()+40000}
-  session.paused=false;r.rev++
+  require('./engine').resume(session.game.room,session.savedAt)
+  session.paused=false
  }
  function recover(id){
   const x=v8.deserialize(fs.readFileSync(file(id)))

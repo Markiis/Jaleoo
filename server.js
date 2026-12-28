@@ -89,7 +89,7 @@ const server=http.createServer(async(req,res)=>{
   const asset={'/turns.js':'text/javascript','/soundtrack.js':'text/javascript','/sw.js':'text/javascript','/manifest.webmanifest':'application/manifest+json','/jaleoo-192.png':'image/png','/jaleoo-512.png':'image/png','/archivo.woff2':'font/woff2'}
   if(Object.hasOwn(asset,url.pathname))return send(fs.readFileSync(path.join(__dirname,url.pathname.slice(1))),asset[url.pathname])
   if(url.pathname==='/health'&&req.method==='HEAD'){res.writeHead(204);return res.end()}
-  if(Object.hasOwn(files,url.pathname))return send(fs.readFileSync(__dirname+'/'+files[url.pathname]),url.pathname==='/studio.css'?'text/css':url.pathname==='/app.js'?'text/javascript':'text/html')
+  if(Object.hasOwn(files,url.pathname))return send(fs.readFileSync(__dirname+'/'+files[url.pathname]),url.pathname==='/studio.css'?'text/css':url.pathname.endsWith('.js')?'text/javascript':'text/html')
   if(url.pathname==='/qr'){
    const id=url.searchParams.get('sala');check(!guesses.full(from),SLOW)
    if(!rooms.has(id))guesses.hit(from,id)
@@ -181,7 +181,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(session.paused){
    if(b.op==='resume'&&owner){
-    resume(session);save(session)
+    resume(session);save(session);b.op=undefined
    }else{
     const p=room.players.find(x=>x.key===b.key)
     return send({phase:'paused',code:b.code,host:owner,me:p?.name,mode:room.mode,stage:room.stage,rev:room.rev,names:room.names,scores:room.scores})
@@ -191,7 +191,7 @@ const server=http.createServer(async(req,res)=>{
   const tv=Date.now()-(session.watched||0)<4000
   if(b.op==='go'&&room.stage===5&&room.phase==='ready')check(tv,'El tablero sale en el plató. Ábrelo antes de empezar.')
   const late=room.phase==='summary'&&room.reason==='timeout'&&b.op==='solve'&&room.stage===1&&b.key===room.active.key
-  const key=b.op&&b.op!=='resume'&&!late?action(b,owner):null
+  const key=b.op&&!late?action(b,owner):null
   if(b.op==='reset'||b.op==='repeat')session.tickets?.clear()
   if(photo&&key)room.players.find(p=>p.key===key).portrait={id:randomUUID(),data:photo}
   try{persist();save(session)}catch{

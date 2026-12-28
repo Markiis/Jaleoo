@@ -15,7 +15,7 @@ function auction(teams,rounds,coin,base,draw,saved){
    if(!pool.length)pool=bag.slice()
    a.list.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0])
   }
-  Object.assign(a,{side:(coin+a.round-1)%2,bid:0,hits:0,misses:0,queue:a.list.map((_,i)=>i),shown:0,lastMark:null,phase:'bid',winner:undefined,reason:'',end:0})
+  Object.assign(a,{undo:null,side:(coin+a.round-1)%2,bid:0,hits:0,misses:0,queue:a.list.map((_,i)=>i),shown:0,lastMark:null,phase:'bid',winner:undefined,reason:'',end:0})
  }
  function end(reason){
   a.phase='summary';a.reason=reason
@@ -33,6 +33,8 @@ function auction(teams,rounds,coin,base,draw,saved){
   }else if(op==='void'&&['ready','play'].includes(a.phase))end('void')
   else if(a.phase==='ready'&&op==='go'){a.phase='play';a.end=Date.now()+seconds()*1000}
   else if(a.phase==='play'&&['hit','skip','defer'].includes(op)){
+   // Foto previa para poder deshacer esta pulsación.
+   const undo={queue:[...a.queue],hits:a.hits,misses:a.misses,shown:a.shown,lastMark:a.lastMark}
    a.lastMark=op;const current=a.queue.shift()
    a.shown++
    if(op==='defer')a.queue.push(current)
@@ -40,13 +42,23 @@ function auction(teams,rounds,coin,base,draw,saved){
    else a.misses++
    if(a.hits===a.bid)end('target')
    else if(a.misses>12-a.bid)end('limit')
+   // Si la pulsación cerró la ronda, guarda el tiempo que quedaba.
+   if(a.phase==='summary')undo.left=a.end-Date.now()
+   a.undo=undo
+  }else if(op==='undo'&&canUndo()){
+   const {left,...before}=a.undo
+   if(a.phase==='summary'){a.wins[a.winner]--;a.winner=undefined;a.reason='';a.phase='play';a.end=Date.now()+left}
+   Object.assign(a,before);a.undo=null
   }else if(op==='next'&&a.phase==='summary'){
    if(a.round===rounds)a.phase='done'
    else deal()
   }else throw Error('Acción fuera de turno')
  }
+ function canUndo(){
+  return !!a.undo&&(a.phase==='play'||a.phase==='summary'&&a.undo.left!==undefined&&['target','limit'].includes(a.reason))
+ }
  function snapshot(){
-  return {seconds:seconds(),phase:a.phase,round:a.round,rounds,side:a.side,bid:a.bid,hits:a.hits,misses:a.misses,wordIndex:a.queue[0],review:a.shown>=12,pending:a.queue.length-Math.max(0,12-a.shown),wins:[...a.wins],winner:a.winner,reason:a.reason,ms:Math.max(0,a.end-Date.now()),scores:a.wins.map((n,i)=>base[i]+Math.round(n*100/rounds))}
+  return {seconds:seconds(),phase:a.phase,round:a.round,rounds,side:a.side,bid:a.bid,hits:a.hits,misses:a.misses,wordIndex:a.queue[0],review:a.shown>=12,pending:a.queue.length-Math.max(0,12-a.shown),wins:[...a.wins],canUndo:canUndo(),winner:a.winner,reason:a.reason,ms:Math.max(0,a.end-Date.now()),scores:a.wins.map((n,i)=>base[i]+Math.round(n*100/rounds))}
  }
  if(!saved)deal()
  return {a,act,snapshot}

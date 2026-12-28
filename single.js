@@ -224,7 +224,7 @@ function auction(teams,rounds,coin,base,draw,saved){
    if(!pool.length)pool=bag.slice()
    a.list.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0])
   }
-  Object.assign(a,{side:(coin+a.round-1)%2,bid:0,hits:0,misses:0,queue:a.list.map((_,i)=>i),shown:0,lastMark:null,phase:'bid',winner:undefined,reason:'',end:0})
+  Object.assign(a,{undo:null,side:(coin+a.round-1)%2,bid:0,hits:0,misses:0,queue:a.list.map((_,i)=>i),shown:0,lastMark:null,phase:'bid',winner:undefined,reason:'',end:0})
  }
  function end(reason){
   a.phase='summary';a.reason=reason
@@ -242,6 +242,8 @@ function auction(teams,rounds,coin,base,draw,saved){
   }else if(op==='void'&&['ready','play'].includes(a.phase))end('void')
   else if(a.phase==='ready'&&op==='go'){a.phase='play';a.end=Date.now()+seconds()*1000}
   else if(a.phase==='play'&&['hit','skip','defer'].includes(op)){
+   // Foto previa para poder deshacer esta pulsación.
+   const undo={queue:[...a.queue],hits:a.hits,misses:a.misses,shown:a.shown,lastMark:a.lastMark}
    a.lastMark=op;const current=a.queue.shift()
    a.shown++
    if(op==='defer')a.queue.push(current)
@@ -249,13 +251,23 @@ function auction(teams,rounds,coin,base,draw,saved){
    else a.misses++
    if(a.hits===a.bid)end('target')
    else if(a.misses>12-a.bid)end('limit')
+   // Si la pulsación cerró la ronda, guarda el tiempo que quedaba.
+   if(a.phase==='summary')undo.left=a.end-Date.now()
+   a.undo=undo
+  }else if(op==='undo'&&canUndo()){
+   const {left,...before}=a.undo
+   if(a.phase==='summary'){a.wins[a.winner]--;a.winner=undefined;a.reason='';a.phase='play';a.end=Date.now()+left}
+   Object.assign(a,before);a.undo=null
   }else if(op==='next'&&a.phase==='summary'){
    if(a.round===rounds)a.phase='done'
    else deal()
   }else throw Error('Acción fuera de turno')
  }
+ function canUndo(){
+  return !!a.undo&&(a.phase==='play'||a.phase==='summary'&&a.undo.left!==undefined&&['target','limit'].includes(a.reason))
+ }
  function snapshot(){
-  return {seconds:seconds(),phase:a.phase,round:a.round,rounds,side:a.side,bid:a.bid,hits:a.hits,misses:a.misses,wordIndex:a.queue[0],review:a.shown>=12,pending:a.queue.length-Math.max(0,12-a.shown),wins:[...a.wins],winner:a.winner,reason:a.reason,ms:Math.max(0,a.end-Date.now()),scores:a.wins.map((n,i)=>base[i]+Math.round(n*100/rounds))}
+  return {seconds:seconds(),phase:a.phase,round:a.round,rounds,side:a.side,bid:a.bid,hits:a.hits,misses:a.misses,wordIndex:a.queue[0],review:a.shown>=12,pending:a.queue.length-Math.max(0,12-a.shown),wins:[...a.wins],canUndo:canUndo(),winner:a.winner,reason:a.reason,ms:Math.max(0,a.end-Date.now()),scores:a.wins.map((n,i)=>base[i]+Math.round(n*100/rounds))}
  }
  if(!saved)deal()
  return {a,act,snapshot}
@@ -381,6 +393,17 @@ Estrella más cercana al Sol=Próxima Centauri|Estrella más brillante del cielo
 if(typeof module!=='undefined')module.exports=ladderBank
 
 ;
+// Retoma una partida detenida: los relojes siguen donde estaban.
+function resumeRoom(r,since){
+ const elapsed=Math.max(0,Date.now()-(r.paused??since))
+ delete r.paused
+ if(r.end)r.end+=elapsed
+ if(r.game?.a.end)r.game.a.end+=elapsed
+ if(r.extra?.g.since)r.extra.g.since+=elapsed
+ // El vídeo se cortó: quien pinchaba vuelve a ponerlo.
+ if(r.stage===9&&r.phase==='listenDJ'&&!(r.extra.g.hint>=2)){r.phase=r.extra.g.side==null?'cueDJ':'replyDJ';r.end=r.phase==='cueDJ'?0:Date.now()+40000}
+ r.rev++
+}
 function createEngine(id,mode,{randomInt,randomUUID,addresses,words,panels,auction,library,mimeGroups,program}){
 library??=require('./variety')()
 const take=library.draw
@@ -3837,6 +3860,8 @@ function advance(stage){
  if(r.mode===-1&&r.program)stage=r.stage===9?7:r.program.find(n=>n>=stage)
  if(r.mode!==-1&&stage!==r.mode){r.phase='done';return}
  r.stage=stage;r.step=0;if(!stage)r.deck=mimeDeck();r.sum=[0,0]
+ // Quien entró o salió a mitad cuenta en las rondas desde la prueba siguiente.
+ if(r.resized){r.rounds=Math.max(...r.teams.map(t=>t.length));delete r.resized}
  if(stage<2)ready()
  else if(stage===2){r.game=auction(r.teams,r.rounds,randomInt(2),r.scores,take);r.phase='bid'}
  else r.extra=challenge(r)
@@ -3909,9 +3934,10 @@ function finish(reason){
 }
 function auctionAction(op,n){
  const r=room
- const before=r.phase
+ const before=r.phase,won=before==='summary'&&r.game.a.reason==='target'
  r.game.act(op,n)
  r.phase=r.game.a.phase
+ if(won&&r.phase==='play')honour(r.game.a.reps[r.game.a.side],-100)
  if(r.phase==='summary'&&before!=='summary'&&r.game.a.reason==='target')honour(r.game.a.reps[r.game.a.side],100)
  if(r.phase==='done'){r.scores=r.game.snapshot().scores;advance(3)}
  r.rev++
@@ -3925,7 +3951,48 @@ function safeRun(fn){
 }
 function expire(){return safeRun(expireTurn)}
 function action(b,host){return safeRun(()=>playAction(b,host))}
+// Altas y bajas a mitad de partida. Se aplican entre turnos para no cambiar el que está en juego.
+function seat(){
+ const r=room,g=r.extra?.g
+ if(!r.teams)return
+ const gone=r.players.filter(p=>p.gone),stays=p=>!gone.includes(p)
+ r.players=r.players.filter(stays)
+ for(const p of r.players)if(p.late){delete p.late;r.resized=true;r.teams[p.team].push(p);g?.teams?.[p.team].push(p)}
+ if(!gone.length)return
+ r.resized=true
+ for(const t of [0,1]){r.teams[t]=r.teams[t].filter(stays);if(g?.teams)g.teams[t]=g.teams[t].filter(stays)}
+ const sub=p=>!p||stays(p)?p:r.teams[p.team][0]
+ r.active=sub(r.active)
+ if(r.game)r.game.a.reps=r.game.a.reps.map(sub)
+ if(g?.finalists)g.finalists=g.finalists.map(sub)
+ if(g?.djs){g.djs=g.djs.map(sub);g.reps=g.reps.map(sub)}
+ for(const by of Object.values(r.honours||{}))for(const p of gone)delete by[p.id]
+ // Turno sin empezar: el nombre anunciado debe salir del equipo que queda.
+ if(r.phase==='ready'&&[0,1,3,4,5,6].includes(r.stage)){
+  const team=r.teams[r.side]
+  r.active=team[Math.floor((r.stage>=3?g.turn:r.step)/2)%team.length]
+ }
+}
+// Turnos que faltan para que le toque a esta persona en la prueba actual. 0: ya no le toca.
+function turnsAway(p){
+ const r=room,i=r.teams?.[p.team].indexOf(p),s=r.stage
+ if(s==null||s>6||!(i>=0))return
+ const size=r.teams[p.team].length
+ const g=s>=3?r.extra.g:null
+ if(s===1||s===2){
+  const now=s===1?Math.floor(r.step/2):r.game.a.round-1,rounds=s===1?r.rounds:r.game.a.rounds
+  for(let n=now+1;n<rounds;n++)if(n%size===i)return n-now
+  return 0
+ }
+ const now=g?g.turn:r.step,turns=2*(g?g.rounds:r.rounds)
+ for(let k=now+1;k<turns;k++){
+  const side=g?(k%2+Math.floor(k/2)+s)%2:k%2
+  if(side===p.team&&Math.floor(k/2)%size===i)return k-now
+ }
+ return 0
+}
 function expireTurn(){
+ if(room.paused)return
  if(room.stage>=3){room.extra.tick();return}
  if(room.stage===2){
   if(room.phase==='play'&&Date.now()>=room.game.a.end)auctionAction('timeout')
@@ -3938,30 +4005,56 @@ function playAction(b,host){
   check(b.code===r.code&&b.rev===r.rev,'La partida ha cambiado.')
   const repeat=b.op==='repeat'
   if(repeat)check(r.phase==='done'&&mode!==-1)
+  seat();delete r.paused
   Object.assign(r,{stage:undefined,phase:'lobby',scores:[0,0],breakdown:[],winner:undefined,decider:'',spyResult:null,honours:{},score:0,active:null,game:null,extra:null,firstReview:[],firstScore:undefined})
   if(repeat)advance(mode)
   r.rev++;return
  }
  check(b.code===r.code,'La sala ha cambiado. Escanea el QR de nuevo.')
+ if(b.op==='pause'||b.op==='resume'){
+  check(host&&!['lobby','done','empty'].includes(r.phase))
+  if(b.op==='resume'){if(r.paused)resumeRoom(r)}
+  else if(!r.paused){r.paused=Date.now();r.rev++}
+  return
+ }
+ check(!r.paused,'La partida está en pausa.')
  if(b.op==='join'){
-  check(r.phase==='lobby','Partida en curso')
+  // El infiltrado reparte papeles al empezar: ahí no se puede entrar tarde.
+  check(r.phase==='lobby'||r.phase!=='done'&&r.stage!==8,'Partida en curso')
   const name=String(b.name||'').trim().slice(0,22)
   check(name&&!r.players.some(p=>p.name.toLowerCase()===name.toLowerCase()),'Elige otro nombre')
   const team=b.team===0||b.team===1?b.team:Number(r.players.filter(p=>p.team===0).length>r.players.length/2)
   const p={name,team,key:randomUUID(),id:randomUUID()}
+  if(r.phase!=='lobby')p.late=true
   r.players.push(p);r.rev++;return p.key
  }
  if(b.op==='leave'&&r.phase==='lobby'){
   r.players=r.players.filter(p=>p.key!==b.key);r.rev++;return
  }
  const independent=(r.stage===9&&r.phase==='judgeDJ'&&b.op==='voteDJ'&&b.rev===r.extra.g.voteRev)||r.stage===8&&((r.phase==='roles'&&b.op==='seen')||(r.phase==='vote'&&b.op==='vote'))
- check(independent||b.rev===r.rev,'La partida ha cambiado. Vuelve a intentarlo.')
+ const removing=host&&b.op==='remove'&&r.phase!=='lobby'
+ check(independent||removing||b.rev===r.rev,'La partida ha cambiado. Vuelve a intentarlo.')
  check(r.phase!=='done')
+ if(removing){
+  check(r.stage!==8,'En El infiltrado, vuelve a la sala para quitar a alguien.')
+  const p=r.players.find(p=>p.id===b.id);check(p&&!p.gone)
+  if(p.late)r.players=r.players.filter(x=>x!==p)
+  else{
+   // Dale al Play necesita dos personas por equipo: quien pincha y quien canta.
+   const dj=mode===9||r.program?.includes(9)&&r.stage!==7
+   check(r.teams[p.team].filter(x=>!x.gone).length>(dj?2:1),'Su equipo se quedaría sin gente suficiente.')
+   p.gone=true
+   // Si el turno no ha empezado, el relevo es inmediato.
+   if(['ready','bid','select'].includes(r.phase))seat()
+  }
+  r.rev++;return
+ }
+ if(host&&(b.op==='next'&&r.phase==='summary'||b.op==='select'&&r.phase==='select'))seat()
  if(r.stage>=3){r.extra.act(b,host);r.rev++;return}
  if(r.stage===2){
   const a=r.game.a
   if(['void','next'].includes(b.op))check(host)
-  else check(['bid','pass','go','hit','skip','defer'].includes(b.op)&&a.reps[a.side].key===b.key,'No eres el portavoz activo.')
+  else check(['bid','pass','go','hit','skip','defer','undo'].includes(b.op)&&(a.reps[a.side].key===b.key||host&&b.op==='undo'),'No eres el portavoz activo.')
   auctionAction(b.op,Number(b.id));return
  }
  if(host&&r.phase==='lobby'){
@@ -3993,6 +4086,13 @@ function playAction(b,host){
    ready()
   }
  }else if(host&&b.op==='void'&&['ready','play'].includes(r.phase)){r.score=0;finish('void')}
+ else if(b.op==='undo'){
+  // La última tarjeta cierra el turno, así que también se puede deshacer desde el resumen.
+  check(r.stage===0&&r.lastMark&&(host||r.active.key===b.key)&&(r.phase==='play'||r.phase==='summary'&&r.reason==='deck'),'No hay nada que deshacer.')
+  if(r.phase==='summary'){r.sum[r.side]-=r.score;honour(r.active,-r.score);r.phase='play';r.end=Date.now()+r.ms}
+  r.count--;if(r.lastMark==='hit')r.score-=10
+  r.lastMark=null
+ }
  else{
   check(r.active&&r.active.key===b.key,'Es el turno de otra persona.')
   if(b.op==='go'&&r.phase==='ready'){r.phase='play';r.end=Date.now()+(r.stage===0?90000:30000)}
@@ -4043,6 +4143,12 @@ function turnReview(r){
 }
 function view(host,key,code){
  const v=projectView(host,key,code),r=room
+ const me=r.players.find(p=>p.key===key)
+ if(me&&!['lobby','done','empty','paused'].includes(v.phase)){
+  if(me.late)v.late=true
+  else v.next=turnsAway(me)
+ }
+ if(r.stage===0&&r.lastMark&&(v.phase==='play'||v.phase==='summary'&&r.reason==='deck'))v.canUndo=true
  if(v.stage!=null&&v.stage!==2&&v.stage<8&&v.phase!=='done'){
   const ledger=v.stage<2?r:r.extra.g
   const base=v.stage<2?r.scores:ledger.base
@@ -4078,10 +4184,11 @@ function projectView(host,key,code){
  if(!host&&!p&&code!==r.code)return {phase:'entry'}
  const v={host,mode,practice:!!r.practice,code:r.code,rev:r.rev,phase:r.phase,me:p?.name,names:r.names,scores:r.scores}
  if(r.phase==='empty')return {...v,stage:r.stage,storage:r.storage}
+ if(r.paused)return {...v,phase:'paused',stage:r.stage}
  if(mode===-1)v.program=r.program
  if(host&&r.phase==='lobby')v.ips=addresses()
- if(!host&&!p)return v
- v.players=r.players.map(({name,id,team,portrait})=>({name,id,team,...(portrait?{photo:portrait.id}:{})}))
+ if(!host&&!p)return {...v,open:r.stage!==8}
+ v.players=r.players.map(({name,id,team,portrait,gone})=>({name,id,team,...(portrait?{photo:portrait.id}:{}),...(gone?{gone}:{})}))
  if(r.phase==='done')return Object.assign(v,{winner:r.winner,decider:r.decider,spy:r.spyResult,breakdown:r.breakdown,honours:honours(r),metrics:r.stage===7?r.extra.g.metrics:undefined})
  if(r.phase==='lobby')return v
  if(r.stage>=3)return r.extra.project(v,p)
@@ -4107,7 +4214,7 @@ function projectView(host,key,code){
 
 return {action,expire,view,room}
 }
-if(typeof module!=='undefined')module.exports=createEngine
+if(typeof module!=='undefined'){module.exports=createEngine;createEngine.resume=resumeRoom}
 
 ;
 

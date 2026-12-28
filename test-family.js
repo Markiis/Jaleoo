@@ -14,6 +14,8 @@ const child=spawn(process.execPath,['server.js'],{cwd:__dirname,env:{...process.
 async function run(){
  const url=String((await once(child.stdout,'data'))[0]).trim().split(' ')[1]
  const post=async data=>(await fetch(url+'/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})).json()
+ // Con «nosniff», un script servido como página no se ejecuta.
+ for(const file of ['/app.js','/single.js','/turns.js','/soundtrack.js'])assert.match((await fetch(url+file)).headers.get('content-type'),/^text\/javascript/,file)
  const {code,admin}=await post({op:'create',mode:1})
  const users=[]
  for(const team of [0,1])users.push(await post({op:'join',team,name:'P'+team,code}))

@@ -15,7 +15,7 @@ function studioButton(id){
 }
 function face(s,name){return globalThis.window?.jaleooFace?.(s,name)||''}
 function joinForm(s){
- return '<form id="join"><h2>'+(s.host?'Participar también':games[s.mode]||'Gran Jaleoo')+'</h2>'+
+ return '<form id="join"><h2>'+(s.host?'Participar también':games[s.mode]||'Gran Jaleoo')+'</h2>'+(s.phase==='lobby'?'':'<p>La partida ya ha empezado. Jugarás a partir del siguiente turno.</p>')+
  '<label>Tu nombre<input name="name" maxlength="22" required autocomplete="nickname"></label>'+
  '<div class="photoChoice"><canvas hidden width="128" height="128"></canvas><label class="filePick">Foto opcional<span aria-hidden="true">Elegir foto</span><input type="file" id="portrait" accept="image/*"></label><button type="button" class="flat" data-op="clearPhoto" hidden>Quitar</button></div>'+
  '<p class="photoInfo">La sala y el plató podrán ver tu foto. Se guardará con la partida en el servidor.</p>'+
@@ -195,7 +195,7 @@ async function sync(op,extra={}){
   myTurn=turn
   state=s
   const tag=[s.code,s.rev,s.phase,s.me,s.ips,s.tv].join('/')
-  if(tag!==stamp){if(!s.me&&((s.phase==='lobby'&&document.querySelector('#join'))||(!s.host&&document.querySelector('#rejoin')&&!['lobby','done'].includes(s.phase)))&&stamp.startsWith(s.code+'/')){stamp=tag}else{draw(s);stamp=tag}}
+  if(tag!==stamp){if(!s.me&&((s.phase==='lobby'&&document.querySelector('#join'))||(!s.host&&document.querySelector('#rejoin')&&!['lobby','done','paused'].includes(s.phase)))&&stamp.startsWith(s.code+'/')){stamp=tag}else{draw(s);stamp=tag}}
   clockFace(s,performance.now()-started)
  }catch(e){if(id===requestId)connection(false)}
  finally{if(id===requestId)busy=false}
@@ -377,8 +377,22 @@ function scorebug(s){
  bug.innerHTML=s.names.map((name,t)=>'<div class="team'+t+(t===turn?' on':'')+'"><span>'+esc(name.replace('Equipo ',''))+'</span><b>'+Number(s.scores[t])+'</b></div>').join('')
  bug.setAttribute?.('aria-label','Marcador. '+s.names.map((name,t)=>name+' '+Number(s.scores[t])+' puntos'+(t===turn?', en juego':'')).join('. '))
 }
+function dropList(s){
+ if(s.stage===8)return ''
+ const leaving=s.players.filter(p=>p.gone)
+ return '<details class="recoverSeat"><summary>Quitar jugador</summary><p>Si alguien se ha ido. Sale al terminar el turno en curso.'+(leaving.length?' Saliendo: '+leaving.map(p=>esc(p.name)).join(', ')+'.':'')+'</p>'+s.players.filter(p=>p.name!==s.me&&!p.gone).map(p=>btn('remove',esc(p.name),'flat',p.id)).join('')+'</details>'
+}
+// Lo que necesita saber quien espera: cuándo le toca y cómo va su equipo.
+function waitCard(s){
+ if(screen==='local'||!s.me||s.mine||s.stage===8||s.dj>=0||s.rep>=0||['lobby','done','paused','empty','select'].includes(s.phase))return ''
+ const team=s.players?.find(p=>p.name===s.me)?.team
+ if(team===undefined)return ''
+ const playing=(s.stage===1||s.stage===2)&&s.phase!=='summary'&&s.reps?.includes(s.me)
+ const text=s.late?'Entras en el siguiente turno':playing?'Juegas esta ronda':s.next===1?'Te toca a continuación':s.next?'Te toca dentro de '+s.next+({1:' paneles',2:' rondas'}[s.stage]||' turnos'):s.next===0?'No te toca más en esta prueba':''
+ return '<aside class="waitCard">'+(text?'<strong>'+text+'</strong>':'')+'<p>'+[team,1-team].map(t=>'<span>'+esc(s.names[t])+(t===team?' · tu equipo':'')+' <b>'+Number(s.scores[t])+'</b></span>').join('')+'</p></aside>'
+}
 function hostTools(){
- const tools=[...app.querySelectorAll('[data-op=void],[data-op=reset],.recoverSeat')].filter(el=>!el.closest('#djControls'))
+ const tools=[...app.querySelectorAll('[data-op=void],[data-op=pause],[data-op=reset],.recoverSeat')].filter(el=>!el.closest('#djControls'))
  if(!tools.length)return
  const box=document.createElement('div')
  box.className='hostTools'
@@ -410,11 +424,12 @@ function paint(s){
  if(s.phase==='paused'){
   clearInterval(timerId)
   const title=games[s.stage]||games[s.mode]||'Gran Jaleoo'
-  return page('<small>Sala '+esc(s.code)+'</small><h1>Partida en pausa</h1><h2>'+esc(title)+'</h2><p>'+s.names.map((name,i)=>esc(name)+' · '+s.scores[i]+' pts').join(' &nbsp; / &nbsp; ')+'</p>'+(s.host?'<p>Cuando todos estén conectados, reanuda el turno.</p>'+btn('resume','Reanudar partida','primary'):'<p>El servidor vuelve a estar en línea. Espera a que el anfitrión reanude la partida.</p>')+btn('menu','Menú principal','flat'))
+  return page('<small>'+(screen==='local'?'Partida local':'Sala '+esc(s.code))+'</small><h1>Partida en pausa</h1><h2>'+esc(title)+'</h2><p>'+s.names.map((name,i)=>esc(name)+' · '+s.scores[i]+' pts').join(' &nbsp; / &nbsp; ')+'</p>'+(s.host?'<p>Cuando todo el mundo esté listo, reanuda el turno.</p>'+btn('resume','Reanudar partida','primary'):'<p>Espera a que el anfitrión reanude la partida.</p>')+btn('menu','Menú principal','flat'))
  }
  if(s.phase==='empty')return page('<h1>'+(s.storage?'No se pudo guardar el historial':'Sin retos nuevos')+'</h1><p>'+esc(games[s.stage]||'Jaleoo')+' · '+(s.storage?'Comprueba el almacenamiento antes de continuar.':'La partida se ha detenido para evitar repeticiones. El historial se conserva.')+'</p>'+btn('menu','Menú principal','primary'))
  renderState(s)
  if(app.children&&document.createElement){
+  app.insertAdjacentHTML?.('beforeend',waitCard(s))
   if(s.phase!=='lobby')hostTools()
   if(s.phase==='summary'||s.phase==='done')layoutResults(s)
  }
@@ -476,10 +491,11 @@ function renderState(s){
   app.innerHTML=logo+'<form id="enter"><label>Código de sala<input name="code" inputmode="numeric" pattern="[0-9]{6}" required></label><button class="primary">Entrar</button></form>';return
  }
  if(!s.host&&!s.me){
-  app.innerHTML=logo+(s.phase==='lobby'?joinForm(s):s.phase==='done'?'<h2>Partida terminada</h2>':'<form id="rejoin"><h2>Recuperar mi puesto</h2><p>Pide al anfitrión que pulse «Recuperar jugador» y elija tu nombre.</p><label>Código de regreso<input name="pin" maxlength="8" minlength="8" autocomplete="off" autocapitalize="characters" required></label><button class="primary">Volver a jugar</button></form>');return
+  app.innerHTML=logo+(s.phase==='lobby'?joinForm(s):s.phase==='done'?'<h2>Partida terminada</h2>':(s.open?joinForm(s):'')+'<details class="comeBack"'+(s.open?'':' open')+'><summary>Ya estaba jugando: recuperar mi puesto</summary><form id="rejoin"><h2>Recuperar mi puesto</h2><p>Pide al anfitrión que pulse «Recuperar jugador» y elija tu nombre.</p><label>Código de regreso<input name="pin" maxlength="8" minlength="8" autocomplete="off" autocapitalize="characters" required></label><button class="primary">Volver a jugar</button></form></details>');return
  }
  const score='<div class="grid scorecard">'+s.names.map((n,i)=>'<section>'+n+'<h2>'+s.scores[i]+'</h2></section>').join('')+'</div>'
- const reset=s.host&&!offline&&screen!=='local'&&s.phase!=='lobby'?(s.phase==='done'?'':'<details class="recoverSeat"><summary>Recuperar jugador</summary><p>Elige quién ha perdido el acceso. Al usar el código se cerrará su sesión anterior.</p>'+s.players.filter(p=>p.name!==s.me).map(p=>btn('ticket',esc(p.name),'flat',p.id)).join('')+'</details>')+btn('reset','Volver a la sala','flat'):''
+ const pause=s.host&&s.phase!=='lobby'&&s.phase!=='done'?btn('pause','Pausar partida','flat'):''
+ const reset=pause+(s.host&&!offline&&screen!=='local'&&s.phase!=='lobby'?(s.phase==='done'?'':'<details class="recoverSeat"><summary>Recuperar jugador</summary><p>Elige quién ha perdido el acceso. Al usar el código se cerrará su sesión anterior.</p>'+s.players.filter(p=>p.name!==s.me).map(p=>btn('ticket',esc(p.name),'flat',p.id)).join('')+'</details>'+dropList(s))+btn('reset','Volver a la sala','flat'):'')
  const wipe=s.host&&!offline&&screen!=='local'?btn('close','Borrar sala y fotos','flat'):''
  if(s.phase==='lobby')return lobby(s,wipe)
  if(s.phase==='done'){app.innerHTML=results(s,score)+reset+wipe;return}
@@ -496,7 +512,7 @@ function renderState(s){
  let html='<div class="tag">'+(s.practice?'Ensayo · ':'')+(s.stage?'Giro clave · '+s.round+'/'+s.rounds:'Mímica · '+s.round+'/'+s.rounds)+'</div>'+(s.stage&&s.phase==='ready'?versus(s):'<h2 class="chyron">'+face(s,s.active)+'<span>'+esc(s.active)+'</span> <small>'+s.names[s.side]+'</small></h2>')
  if(s.phase==='ready')html+=s.mine?'<p>'+(s.stage?'Compartís un panel. Gira y elige una letra. Después, resuelve por 100 puntos o pasa el turno. Puedes resolver sin descubrir ninguna letra.':s.practice?'Solo tú ves la palabra. Haz el gesto para que la otra persona adivine o simula el resultado con Acierto y Pasar.':'Mira la palabra sin enseñarla. Tu equipo adivina tus gestos. Si aciertan la idea, cuenta. Por ejemplo, «trepar» vale para «escalar».')+'</p>'+btn('go','Empezar · '+s.seconds+' s','primary'):'<p>Esperando a que empiece el jugador desde su móvil.</p>'
  if(s.host&&s.phase==='ready')html+=btn('void','Omitir turno por ausencia','flat')
- if(s.phase==='summary')html+=verdict(s)+(s.host?btn('next',nextLabel(s),'primary'):'<p>El anfitrión dará paso al siguiente turno.</p>')
+ if(s.phase==='summary')html+=verdict(s)+(s.stage?'':undoButton(s,btn))+(s.host?btn('next',nextLabel(s),'primary'):'<p>El anfitrión dará paso al siguiente turno.</p>')
  if(s.phase==='play'){
   html+='<div class="rail"><div id="left"></div><b>'+s.score+' pts</b></div>'
   if(!s.stage)html+=s.mine?'<div class="screen"><h1>'+esc(s.word)+'</h1><p>Se aceptan sinónimos</p></div><div class="calls">'+btn('hit','Acierto','primary')+btn('skip','Pasar')+'</div>':'<div class="screen"><h1>¡Atención al mimo!</h1></div>'
@@ -508,6 +524,7 @@ function renderState(s){
      (s.value?'<div id="letterPick"><b class="prize">+'+s.value+' por aparición</b><div id="keys">'+[...'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ'].map(c=>s.used.includes(c)?'<button disabled>'+c+'</button>':btn('letter',c,'',c)).join('')+'</div></div>':s.afterLetter?'':btn('spin','Girar','primary'))+btn('openSolve','Resolver el panel · 40 s',s.afterLetter?'primary':'flat')+(s.afterLetter?btn('passPanel','Pasar turno','flat'):'')
    }else if(s.solving)html+='<p>'+esc(s.active)+' va a resolver el panel.</p>'
   }
+  if(!s.stage)html+=undoButton(s,btn)
   if(s.host)html+=btn('void','Anular turno','flat')
  }
  app.innerHTML=roundBanner(s)+html+roundReview(s)+reset
@@ -574,7 +591,8 @@ app.onclick=e=>{
  }
  if(op==='reset'&&!confirm(state.phase==='done'?'¿Volver a la sala con los mismos jugadores?':'¿Terminar la partida para todos y volver a la sala? Se perderá el progreso.'))return
  if(op==='close'&&!confirm('¿Borrar la sala? La partida y las fotos se eliminan para todos.'))return
- if(['void','remove'].includes(op)&&!confirm('¿Confirmas esta acción?'))return
+ if(op==='remove'&&state.phase!=='lobby'){if(!confirm('¿Quitar a '+b.textContent+' de la partida? Saldrá al terminar el turno en curso.'))return}
+ else if(['void','remove'].includes(op)&&!confirm('¿Confirmas esta acción?'))return
  b.disabled=true;const rev=state.rev
  sync(op,{id:arg,letter:arg,choice,rev}).finally(()=>setTimeout(()=>b.disabled=false,350))
 }
@@ -607,6 +625,10 @@ app.onsubmit=e=>{
 }
 
 
+function undoButton(s,button){
+ if(!s.canUndo||!(s.mine||s.host))return ''
+ return button('undo','Deshacer «'+({hit:'Acierto',skip:s.stage===2?'Fallo':'Pasar',defer:'Pasar'}[s.mark])+'»','flat')
+}
 function bidScreen(s,button,escapeName){
  const e=escapeName, team=e(s.names[s.side]),speaker=e(s.active)
  const label='<div class="tag">'+(s.practice?'Ensayo · ':'')+'La Puja · Ronda '+s.round+(s.rounds?' de '+s.rounds:'')+'</div>'
@@ -621,9 +643,9 @@ function bidScreen(s,button,escapeName){
  }
  if(s.phase==='ready')return label+'<h2>Juega '+team+'</h2>'+target+'<p>Margen de fallos · '+(12-s.bid)+'</p>'+rules+(s.mine?button('go','Empezar · '+s.seconds+' s','primary'):'<p>Esperando a '+speaker+'</p>')
  if(s.phase==='play')return label+'<h2 class="chyron"><span>'+speaker+'</span> <small>'+team+'</small></h2><div class="rail"><div id="left"></div><b>'+s.hits+' / '+s.bid+' aciertos</b></div><p class="facts"><span>'+(s.review?'Repaso':'Primera vuelta')+' · Palabra '+(s.wordIndex+1)+'/12</span> <span>Pendientes: '+s.pending+'</span> <span>Fallos restantes: '+(12-s.bid-s.misses)+'</span></p>'+
-  (s.mine?'<div class="screen"><h1>'+s.word+'</h1></div><div class="auction-actions">'+button('hit','Acierto','primary')+(s.review&&s.pending===1?'<button disabled>Última pendiente</button>':button('defer','Pasar'))+button('skip','Fallo')+'</div>':s.practice?'<p>El portavoz simula los aciertos y fallos.</p>':'<p>Solo responde '+team+'.</p>')
+  (s.mine?'<div class="screen"><h1>'+s.word+'</h1></div><div class="auction-actions">'+button('hit','Acierto','primary')+(s.review&&s.pending===1?'<button disabled>Última pendiente</button>':button('defer','Pasar'))+button('skip','Fallo')+'</div>':s.practice?'<p>El portavoz simula los aciertos y fallos.</p>':'<p>Solo responde '+team+'.</p>')+undoButton(s,button)
  const reason={limit:'Objetivo fuera de alcance',target:'¡Apuesta superada!',timeout:'Tiempo agotado',void:'Turno anulado'}
- return label+'<h2>'+reason[s.reason]+'</h2><p>'+s.hits+' de '+s.bid+' aciertos · '+s.misses+' fallos</p><p>Rondas ganadas · '+s.wins.join(' – ')+'</p>'+(s.host?button('next',nextLabel(s),'primary'):'<p>Continúa el anfitrión.</p>')
+ return label+'<h2>'+reason[s.reason]+'</h2><p>'+s.hits+' de '+s.bid+' aciertos · '+s.misses+' fallos</p><p>Rondas ganadas · '+s.wins.join(' – ')+'</p>'+undoButton(s,button)+(s.host?button('next',nextLabel(s),'primary'):'<p>Continúa el anfitrión.</p>')
 }
 
 const games=['Mímica','Giro clave','La Puja','A ojo','Desbloquea','Testigo','Jeroglíficos','La Escalera','El infiltrado']
@@ -1073,7 +1095,7 @@ function localSync(op,fields={}){
   const stampNow='local'+r.rev+'/'+localReveal
   if(stampNow===stamp)return
   stamp=stampNow
-  if(r.phase==='empty')return draw(game.view(true,localKey,'local'))
+  if(r.phase==='empty'||r.paused)return draw(game.view(true,localKey,'local'))
   if(r.stage===8&&['roles','vote'].includes(r.phase)){
    const p=r.players.find(p=>!(r.phase==='roles'?r.extra.g.seen:r.extra.g.votes).has(p.id))
    localKey=p.key
