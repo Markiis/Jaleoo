@@ -5,6 +5,10 @@ Jaleoo es un concurso de la tele para jugar en casa. La pantalla grande hace de 
 - Salas en la red de casa con código QR, un móvil por persona y una vista de plató para la tele.
 - Modo de un solo dispositivo que funciona sin conexión.
 
+## Cambios en la 1.4.1
+
+- Revisadas las preguntas nuevas de La Escalera: retiradas cuatro ambiguas y precisadas dos respuestas.
+
 ## Cambios en la 1.4.0
 
 - La Escalera es más difícil: fallar resta ocho segundos y solo son seguros los niveles 3 y 6.
@@ -18,7 +22,7 @@ Jaleoo es un concurso de la tele para jugar en casa. La pantalla grande hace de 
 
 ## Usar la descarga
 
-Descarga el archivo **Jaleoo-v1.4.0.zip** y descomprímelo entero.
+Descarga el archivo **Jaleoo-v1.4.1.zip** y descomprímelo entero.
 
 - **Con un móvil por persona:** instala [Node.js](https://nodejs.org) 24 o posterior y haz doble clic en `Iniciar Jaleoo.bat`. En Mac o Linux, ejecuta `node server.js` y abre la dirección que aparece. Crea una sala y escanea el código con los móviles, conectados a la misma wifi.
 - **Con un solo dispositivo:** abre `local.html`. No necesita Node.js ni conexión.
