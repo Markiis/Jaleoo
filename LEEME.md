@@ -185,5 +185,5 @@ En Cómo jugar pulsa Ver vídeo. Usa Capítulo para saltar a una prueba y Veloci
 
 ## Aspecto visual
 Todo el diseño está en studio.css, compartido por la aplicación y el plató. Cada prueba tiene su decorado en una línea [data-set="…"] con dos colores. Si los cambias, ejecuta node test-visual.js para comprobar que el texto se lee bien y después node build.js. La letra es Archivo (archivo.woff2, licencia en letra/LICENSE) y funciona sin conexión.
-El marcador azul y coral de la cabecera señala con una flecha a quién le toca. En La Escalera el rombo coral marca los niveles seguros. En Ajustes, Animaciones permite quitar todo el movimiento.
+El marcador azul y coral de la cabecera señala con una flecha a quién le toca. En La Escalera el rombo coral marca los niveles seguros. En Ajustes, Animaciones vienen activadas; ahí se puede quitar el movimiento o seguir lo que pida el dispositivo.
 La guía en vídeo se grabó con el diseño anterior. Las reglas que explica no han cambiado.

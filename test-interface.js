@@ -5,7 +5,7 @@ class AudioContext{
  createOscillator(){return {frequency:{},connect(){},start(){tones++},stop(){}}}
  createGain(){return {connect(){},gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}}}}
 }
-const els={},document={querySelector:n=>els[n]??={classList:{add(){},remove(){},toggle(){}},style:{setProperty(){}},querySelector(){},animate(){moves++;return {cancel(){}}}}}
+const els={},document={querySelector:n=>els[n]??={classList:{add(){},remove(){},toggle(){}},style:{setProperty(){}},querySelector(){return n==='#show-ident'?this:undefined},animate(){moves++;return {cancel(){}}}}}
 const ctx={document,location:{pathname:'/',protocol:'http:',search:''},sessionStorage:{},localStorage:{},window:{AudioContext,matchMedia:()=>({matches:reduced})},AudioContext,URLSearchParams,scrollTo(){},performance,clearInterval,clearTimeout,setInterval(){},setTimeout(){},assert,els,console}
 vm.runInNewContext(fs.readFileSync(__dirname+'/app.js','utf8'),ctx)
 const root=els['#app']

@@ -516,7 +516,7 @@ body:has(#connection:not([hidden])) main{padding-bottom:7rem}
  html:not([data-motion=on]) :not(.home .logo *),html:not([data-motion=on]) :not(.home .logo *)::before,html:not([data-motion=on]) :not(.home .logo *)::after{animation:none!important;transition:none!important}
 }
 html[data-motion=off] *,html[data-motion=off] ::before,html[data-motion=off] ::after{animation:none!important;transition:none!important}
-@media(prefers-reduced-motion:reduce){.turnCast{display:none}}
+@media(prefers-reduced-motion:reduce){html:not([data-motion=on]) .turnCast{display:none}}
 /* Alto contraste del sistema: lo que se distingue solo por el color de fondo conserva el suyo. */
 @media(forced-colors:active){
  button,summary,.studioLink,.showPlay{border:2px solid ButtonText!important}

@@ -16,6 +16,7 @@ brand.querySelector=q=>node(q)
 const ctx={document:{querySelector:id=>id==='#show-ident'?broadcast:id==='#app'?app:id==='#jaleoo-cut'?layer:node(id)},location:{pathname:'/',protocol:'http:',search:''},sessionStorage:{},localStorage:{},window:{matchMedia:()=>({matches:false})},URLSearchParams,scrollTo(){},performance,clearInterval,clearTimeout,setInterval(){},setTimeout(){}}
 vm.createContext(ctx)
 vm.runInContext(fs.readFileSync(__dirname+'/app.js','utf8'),ctx)
+assert(events.some(([id,ms])=>id==='broadcast'&&ms===2050),'Sin cortinilla al arrancar')
 events.length=0
 ctx.catalog()
 assert(events.some(([id,ms])=>id==='cut'&&ms===500))
@@ -27,7 +28,10 @@ events.length=0
 ctx.choose(-1)
 assert(events.some(x=>x[0]==='cut'))
 events.length=0
-ctx.entry();ctx.catalog();ctx.choose(2);ctx.catalog()
+ctx.entry()
+assert(events.some(x=>x[0]==='cut'),'Unirme a una sala sin telón')
+events.length=0
+ctx.catalog();ctx.choose(2);ctx.catalog()
 assert(!events.some(x=>x[0]==='cut'))
 for(const mode of [0,-1]){
  for(let stage=0;stage<8;stage++){
@@ -42,6 +46,16 @@ for(const mode of [0,-1]){
  }
 }
 console.log('OK: navegación selectiva y siete cambios de prueba')
+// Vienen activadas: se ven aunque el equipo pida menos movimiento (Windows sin animaciones).
+ctx.window.matchMedia=()=>({matches:true})
+assert.equal(vm.runInContext('motionMode',ctx),'on')
+events.length=0;ctx.homeScreen();ctx.catalog();ctx.homeScreen();ctx.entry()
+assert.equal(events.filter(x=>x[0]==='cut').length,4)
+for(const mode of ['auto','off']){
+ vm.runInContext("motionMode='"+mode+"'",ctx)
+ events.length=0;ctx.homeScreen();ctx.catalog()
+ assert.equal(events.length,0,'Con '+mode+' y movimiento reducido no debe moverse')
+}
 // Con «Automáticas», las luces de la rueda se mueven aunque el sistema reduzca el movimiento. Solo las para «Desactivadas».
 const css=fs.readFileSync(__dirname+'/studio.css','utf8')
 const still=css.match(/@media\(prefers-reduced-motion:reduce\)\{\n([^\n]*animation:none[^\n]*)\n/)[1]

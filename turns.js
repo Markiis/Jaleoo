@@ -1,6 +1,12 @@
 // Shared by the studio, phones and the single-device build.
 ;(function(){
  if(typeof window==='undefined')return
+ // Las animaciones vienen activadas. El ajuste guardado manda, también en la pantalla de plató.
+ try{document.documentElement.setAttribute('data-motion',window.localStorage.jaleooMotion||'on')}catch{}
+ window.jaleooMoves=()=>{
+  const motion=document.documentElement?.getAttribute('data-motion')
+  return motion==='on'||motion!=='off'&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+ }
  let scope,previous,banner,timer
  function close(){
   if(!banner)return
@@ -17,7 +23,7 @@
   return src?'<img class="playerFace" alt="" src="'+src+'">':''
  }
  function show(players,teams,s,heading,next){
-  if(document.hidden||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||!document.body?.append)return
+  if(document.hidden||!window.jaleooMoves()||!document.body?.append)return
   banner=document.createElement('div')
   banner.className='turnCast'
   banner.setAttribute('role','status')

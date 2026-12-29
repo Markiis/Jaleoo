@@ -724,8 +724,8 @@ mixer.onclick=()=>{
  updateMixer();if(soundOn)ping('yes')
 }
 updateMixer()
-let backwards=false,lastScene='',lastBeat='',lastAnswer='',lastChallenge='',motionMode='auto'
-try{motionMode=localStorage.jaleooMotion||'auto'}catch{}
+let backwards=false,lastScene='',lastBeat='',lastAnswer='',lastChallenge='',motionMode='on'
+try{motionMode=localStorage.jaleooMotion||'on'}catch{}
 document.documentElement?.setAttribute('data-motion',motionMode)
 const moving=new Set()
 const settings=document.querySelector('#settings')
@@ -801,7 +801,7 @@ function animateIn(kind='inside'){
  backwards=false
  stopMotion()
  if(!app.animate||!motionAllowed())return
- if(kind==='ident')return showIdent()
+ if(kind==='intro'||kind==='ident')return showIdent()
  const quick=kind==='quick'
  const targets=app.querySelectorAll?.(quick?'.grid button,.auction-actions button,.offers button,button[data-op=hit],button[data-op=skip],.memory div':'.launchActions button,.catalog button,:scope > button,:scope > form,:scope > details,.roster section,.scorecard section,.verdict,.award,.record')||[]
  Array.from(targets).slice(0,12).forEach((el,i)=>{
@@ -957,10 +957,10 @@ const disc='<svg viewBox="0 0 400 400"><circle class="rim" cx="200" cy="200" r="
 function homeScreen(){
  globalThis.window?.jaleooTurn?.()
  rehearsing=false
- const returning=!!app.className&&app.className!=='menu home'
+ const first=!app.className,returning=!first&&app.className!=='menu home'
  screen='menu';clearInterval(timerId);localGame=null;state={};stamp='';key=admin=code=''
  if(offline)statusText('Un dispositivo');else connection(connected)
- page('<section class="launch"><div class="brand-lockup"><h1 class="logo"><i aria-hidden="true">'+disc+'</i><span>Jaleoo</span></h1><p>Que empiece el lío</p></div><nav class="launchActions" aria-label="Jugar"><button data-op="choose" data-arg="-1"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12v5q0 7-6 7T6 8zM6 5H2q0 6 5 6m11-6h4q0 6-5 6M12 15v6m-5 0h10"/></svg>Gran Jaleoo</button><button data-op="catalog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 5h10q4 0 5 12 0 6-6-1H8q-6 7-6 1Q3 5 7 5zM6 10h4M8 8v4m7-1h.1m2-2h.1"/></svg>Juego libre</button>'+(demo?'<button data-op="watchDemo">'+icon('start')+'Ver una partida</button>':offline?'':'<button data-op="entry"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3 6 21M18 3l-4 18M4 8h17M3 16h17"/></svg>Unirme a una sala</button>')+'</nav><footer>'+btn('guide','Cómo jugar','flat')+(offline?btn('stats','Estadísticas','flat'):'')+(offline&&!demo&&location.protocol.startsWith('http')?'<a href="/">Volver a las salas</a>':'')+'</footer></section>',returning?'cut':'inside')
+ page('<section class="launch"><div class="brand-lockup"><h1 class="logo"><i aria-hidden="true">'+disc+'</i><span>Jaleoo</span></h1><p>Que empiece el lío</p></div><nav class="launchActions" aria-label="Jugar"><button data-op="choose" data-arg="-1"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12v5q0 7-6 7T6 8zM6 5H2q0 6 5 6m11-6h4q0 6-5 6M12 15v6m-5 0h10"/></svg>Gran Jaleoo</button><button data-op="catalog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 5h10q4 0 5 12 0 6-6-1H8q-6 7-6 1Q3 5 7 5zM6 10h4M8 8v4m7-1h.1m2-2h.1"/></svg>Juego libre</button>'+(demo?'<button data-op="watchDemo">'+icon('start')+'Ver una partida</button>':offline?'':'<button data-op="entry"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3 6 21M18 3l-4 18M4 8h17M3 16h17"/></svg>Unirme a una sala</button>')+'</nav><footer>'+btn('guide','Cómo jugar','flat')+(offline?btn('stats','Estadísticas','flat'):'')+(offline&&!demo&&location.protocol.startsWith('http')?'<a href="/">Volver a las salas</a>':'')+'</footer></section>',first?'intro':returning?'cut':'inside')
  app.className='menu home'
  if(!offline)refreshRecovery()
 }
@@ -1044,7 +1044,7 @@ function choose(n){
  decor(n===-1?'home':n)
 }
 function entry(){
- screen='menu';page('<h1>Unirme a una sala</h1><form id="enter"><label>Código de seis cifras<input name="code" inputmode="numeric" pattern="[0-9]{6}" required></label><button class="primary">Buscar sala</button><button value="watch">Ver en pantalla de plató</button></form>'+btn('menu','Volver','flat'))
+ screen='menu';page('<h1>Unirme a una sala</h1><form id="enter"><label>Código de seis cifras<input name="code" inputmode="numeric" pattern="[0-9]{6}" required></label><button class="primary">Buscar sala</button><button value="watch">Ver en pantalla de plató</button></form>'+btn('menu','Volver','flat'),/^menu (home|detail)$/.test(app.className)?'cut':'inside')
 }
 function localSetup(){
  screen='setup'

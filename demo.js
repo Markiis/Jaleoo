@@ -1,4 +1,5 @@
 // Partida de muestra: el motor, el móvil y el plató son los de verdad. Solo los jugadores son simulados.
+try{document.documentElement.setAttribute('data-motion',localStorage.jaleooMotion||'on')}catch{}
 const [tv,phone]=[...document.querySelectorAll('iframe')].map(f=>f.contentWindow)
 const caption=document.querySelector('#caption'),owner=document.querySelector('#owner'),pause=document.querySelector('#pause')
 const names=[['Ana','Leo'],['Mar','Hugo']]

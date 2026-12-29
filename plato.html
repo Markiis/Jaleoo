@@ -89,7 +89,7 @@ function render(s){
  if(now!==turn||ms>span){turn=now;span=ms}
  if(document.body.dataset)document.body.dataset.set=f==='done'||(i??mode)===-1?'home':i??mode??'home'
  tick()
- if(mode===-1&&previous!=null&&i!=null&&i!==previous&&['ready','spinDJ'].includes(f)&&!matchMedia('(prefers-reduced-motion: reduce)').matches)transition=performance.now()+1100
+ if(mode===-1&&previous!=null&&i!=null&&i!==previous&&['ready','spinDJ'].includes(f)&&globalThis.window?.jaleooMoves?.())transition=performance.now()+1100
  previous=i
  const cut=performance.now()<transition&&['ready','spinDJ'].includes(f)
  const key=JSON.stringify({...s,ms:undefined,cut})
