@@ -657,7 +657,7 @@ const instructions=[
  'Descubre una palabra con hasta tres pistas. Puedes ganar 100, 60 o 30 puntos. Tienes 60 segundos y un intento.',
  'Memoriza doce casillas con dibujos, palabras, símbolos o números durante 20 segundos. Después tendrás 90 segundos para responder cinco preguntas.',
  'Descifra cinco pistas de cinco temas distintos en 75 segundos. Cada acierto suma 20 puntos.',
- 'Sube diez niveles en 120 segundos. Los niveles 3, 6 y 9 son seguros. Pasar cuesta cinco segundos.',
+ 'Sube diez niveles en 120 segundos. Los niveles 3 y 6 son seguros. Fallar resta ocho segundos y pasar, cinco.',
  'Una persona desconoce la palabra. Dad una pista por persona y votad en secreto. Mínimo tres jugadores.'
 ]
 let mode=-1,screen='menu',admin='',localGame=null,localKey='',localReveal=false
@@ -933,7 +933,7 @@ function guideMenu(){
 function watchGuide(){
  const chapters=[["Gran Jaleoo",0],["Mímica",41],["Giro clave",63],["La Puja",86],["A ojo",120],["Desbloquea",143],["Testigo",166],["Jeroglíficos",200],["Dale al Play",222],["El infiltrado",256],["La Escalera",279]]
  const stamp=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
- page('<div class="guideHead"><h1>Cómo jugar</h1>'+btn('guide','Volver','flat')+'</div><video id="guideFilm" aria-label="Guía visual de Gran Jaleoo y los diez minijuegos" playsinline controls preload="metadata"></video><div class="guideBar"><label>Capítulo<select id="guideChapter">'+chapters.map(([name,t],i)=>'<option value="'+i+'">'+stamp(t)+' · '+name+'</option>').join('')+'</select></label><label>Velocidad<select id="guideRate"><option value="1">Normal</option><option value="0.75">Pausada</option><option value="0.5">Muy pausada</option></select></label></div><p id="filmNotice" role="status" hidden></p>')
+ page('<div class="guideHead"><h1>Cómo jugar</h1>'+btn('guide','Volver','flat')+'</div><video id="guideFilm" aria-label="Guía visual de Gran Jaleoo y los diez minijuegos" playsinline controls preload="metadata"></video><div class="guideBar"><label>Capítulo<select id="guideChapter">'+chapters.map(([name,t],i)=>'<option value="'+i+'">'+stamp(t)+' · '+name+'</option>').join('')+'</select></label><label>Velocidad<select id="guideRate"><option value="1">Normal</option><option value="0.75">Pausada</option><option value="0.5">Muy pausada</option></select></label></div><p>La Escalera ha cambiado y el vídeo aún no: solo son seguros los niveles 3 y 6, y fallar resta 8 segundos.</p><p id="filmNotice" role="status" hidden></p>')
  app.className='menu film'
  const video=app.querySelector('#guideFilm'),list=app.querySelector('#guideChapter'),rate=app.querySelector('#guideRate')
  const play=()=>video.play()?.catch(()=>{})
@@ -980,8 +980,8 @@ function teach(step=0){
   ['Jeroglíficos','¿Qué deporte representa el dibujo?','<div class="practice-art">🏓</div>'+['Tenis de mesa','Fútbol','Natación'].map((n,i)=>btn('lesson',n,'',i?2:3)).join('')],
   ['Otra oportunidad','Fíjate en la pala y la pelota. No pierdes puntos por practicar.',btn('lesson','Volver a intentarlo','primary',1)],
   ['¡Acierto!','En Jeroglíficos habrías sumado 20 puntos. En las pruebas individuales nadie puede ayudarte. En Mímica y La Puja adivina todo tu equipo.',btn('lesson','Ver la final','primary',4)],
-  ['La Escalera','Cada equipo elige un finalista. Hay 120 segundos para subir diez niveles. Pasar cuesta cinco segundos. ¿Dónde quedas si fallas desde el nivel 5?',btn('lesson','Nivel 4','',6)+btn('lesson','Nivel 0','',5)],
-  ['Hay niveles seguros','Al fallar bajas un escalón, salvo si estás en el 3, el 6 o el 9.',btn('lesson','Probar otra vez','primary',4)],
+  ['La Escalera','Cada equipo elige un finalista. Hay 120 segundos para subir diez niveles. Fallar resta ocho segundos y pasar, cinco. ¿Dónde quedas si fallas desde el nivel 5?',btn('lesson','Nivel 4','',6)+btn('lesson','Nivel 0','',5)],
+  ['Hay niveles seguros','Al fallar pierdes ocho segundos y bajas un escalón, salvo si estás en el 3 o el 6.',btn('lesson','Probar otra vez','primary',4)],
   ['¡Listo para jugar!','Bajas un escalón hasta el 4. La final vale hasta 300 puntos. La práctica no modifica el historial ni el marcador.',btn('menu','Ir al menú','primary')]
  ]
  const [title,text,controls]=steps[step]
@@ -1112,7 +1112,7 @@ function localSync(op,fields={}){
 function finalTurn(s){
  const playing=s.phase==='play'
  const actions=playing?(s.mine?'<div class="finalOptions choices">'+s.options.map((x,i)=>btn('answer',esc(x),'',i)).join('')+'</div>'+(s.tie?'':btn('skip','Pasar · −5 s','flat')):''):(s.mine?btn('go','Empezar · '+s.seconds+' s','primary'):'<p>Esperando a '+esc(s.active)+'</p>')
- return '<section class="finalShow">'+(globalThis.window?.jaleooStairs?.(s.level,s.tie)||'')+'<div class="finalText"><div class="finalKicker">La Escalera · '+(s.tie?'Desempate':'Gran final')+'</div>'+(playing?'<div class="finalId">'+face(s,s.active)+esc(s.active)+' · '+esc(s.names[s.side])+'<b id="left"></b></div>':versus(s))+(playing?'<div class="finalMeter">'+(s.tie?'Muerte súbita':s.score+' pts · Nivel '+s.level+' de 10')+'</div><h2 class="finalQ">'+esc(s.q)+'</h2>':'<h2 class="finalQ">'+(s.tie?'Una pregunta por finalista':'Alcanza el nivel 10')+'</h2><p>'+(s.tie?'Gana quien acierte antes.':instructions[7])+'</p>')+actions+'</div></section>'+(s.host&&playing?btn('void','Anular turno','flat'):'')
+ return '<section class="finalShow">'+(globalThis.window?.jaleooStairs?.(s.level,s.tie)||'')+'<div class="finalText"><div class="finalKicker">La Escalera · '+(s.tie?'Desempate':'Gran final')+'</div>'+(playing?'<div class="finalId">'+face(s,s.active)+esc(s.active)+' · '+esc(s.names[s.side])+'<b id="left"></b></div>':versus(s))+(playing?'<div class="finalMeter">'+(s.tie?'Muerte súbita':s.score+' pts · Nivel '+s.level+' de 10'+(s.feedback&&!s.feedback.correct&&!s.feedback.passed?' · Fallo: −8 s':''))+'</div><h2 class="finalQ">'+esc(s.q)+'</h2>':'<h2 class="finalQ">'+(s.tie?'Una pregunta por finalista':'Alcanza el nivel 10')+'</h2><p>'+(s.tie?'Gana quien acierte antes.':instructions[7])+'</p>')+actions+'</div></section>'+(s.host&&playing?btn('void','Anular turno','flat'):'')
 }
 function extraUI(s){
  if(s.stage===7&&['play','ready'].includes(s.phase))return finalTurn(s)
@@ -1342,7 +1342,7 @@ function setupFootGuide(){
   'En La Puja puedes pasar una palabra y volver a ella al terminar la lista.',
   'En Giro clave puedes resolver en cualquier momento, aunque falten letras. Tendrás 40 segundos.',
   'En Testigo lee la consigna antes de memorizar. En sala el tablero solo sale en el plató.',
-  'En La Escalera los niveles 3, 6 y 9 son seguros. Pasar cuesta 5 segundos.',
+  'En La Escalera los niveles 3 y 6 son seguros. Fallar resta 8 segundos y pasar, 5.',
   'En Desbloquea puedes pedir otra pista, pero ganarás menos puntos.',
   'En A ojo escribe el peso en gramos. Acertar el peso exacto da más puntos.'
  ]

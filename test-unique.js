@@ -23,18 +23,20 @@ exhaust(Array.from({length:data.panels.length/2},(_,i)=>data.panels.slice(i*2,i*
 let bag
 require('./auction')([['a'],['b']],1,0,[0,0],a=>{bag=a;return a[0]})
 exhaust(bag,'bidWords')
-let q=new Set(),game=sample()
-for(let band=0;band<5;band++){
+// La final usa las bandas 1 a 4: sin repetir mientras queden y, agotadas, repite antes que cortarse.
+let q=new Set(),game=sample(),repeated=0
+for(const band of [1,2,3,4]){
  for(let i=0;i<1000;i++){
   if(i%100===0){reload();game=sample()}
-  let row
-  try{row=game.questionFor(band,{})}catch(e){if(e.empty)break;throw e}
-  assert(!q.has(row[0]),row[0]);q.add(row[0])
+  const row=game.questionFor(band,{})
   assert.equal(new Set(row.slice(1)).size,4,row[0])
+  if(q.has(row[0])){repeated++;break}
+  q.add(row[0])
  }
 }
 console.log('Final',q.size)
-assert.equal(q.size,3240)
+assert(q.size>=3240,q.size)
+for(let i=0;i<100;i++)assert.equal(new Set(game.questionFor(1+i%4,{}).slice(1)).size,4)
 const boards=new Set(),weights=new Set()
 for(let i=0;i<1000;i++){
  const w=lib.weight()

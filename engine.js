@@ -310,52 +310,35 @@ Un reloj tarda 5 segundos en dar 6 campanadas. ¿Cuánto tarda en dar 12?|11 seg
 Día es a noche como blanco es a...|Negro|Claro|Gris|Azul
 Pez es a escamas como pájaro es a...|Plumas|Vuelo|Pico|Nido
 Libro es a leer como canción es a...|Escuchar|Escribir|Mirar|Dibujar`.split('\n'))bonus.push(line.split('|'))
-const subjectCount=bank[0].length
-const topics=Array.from({length:subjectCount+3},(_,i)=>i)
-function bonusQuestion(band){
- const rows=bonus
- const left=library.available(rows,'questions99')
- if(left.length)return take(rows,'questions99')
- const n=take(Array.from({length:400},(_,j)=>j),'math'+band)
- return arithmetic(band,n)
-}
+// Cada banda tiene sus temas, más dos huecos finales: cultura general y acertijos.
+const topicsFor=band=>Array.from({length:bank[band].length+2},(_,i)=>i)
+const factsFor=band=>[...facts.slice(10*band,10*band+10),...moreFacts.slice(10*band,10*band+10)]
 function questionFor(band,g){
- let pick=take(topics,'ladder-topics-'+band,g.lastTopic)
+ const subjectCount=bank[band].length,topics=topicsFor(band)
+ let pick=take(topics,'ladder-topics-'+band,g.lastTopic),again=''
  if(library.strict){
-  const start=10*band
-  const can=i=>i<subjectCount?library.available(bank[band][i].items,'ladder-bank-'+band+'-'+i).length:
-   i<subjectCount+2?library.available([...facts.slice(start,start+10),...moreFacts.slice(start,start+10)],'questions'+band).length:
-   library.available(Array.from({length:400},(_,j)=>j),'math'+band).length
-  if(pick===subjectCount+1&&library.available(bonus,'questions99').length)return bonusQuestion(band)
-  if(!can(pick)){
-   const alt=shuffle(topics.slice(0,-1)).find(can)
-   if(alt===undefined)return bonusQuestion(band)
-   pick=alt
+  const can=(b,i)=>i<bank[b].length?library.available(bank[b][i].items,'ladder-bank-'+b+'-'+i).length:library.available(factsFor(b),'questions'+b).length
+  const riddles=library.available(bonus,'questions99').length
+  // Los acertijos sueltos solo salen en la mitad baja de la escalera.
+  if(pick===subjectCount+1&&band<3&&riddles)return take(bonus,'questions99')
+  if(!can(band,pick)){
+   const alt=shuffle(topics).find(i=>can(band,i))
+   if(alt!==undefined)pick=alt
+   else if(riddles)return take(bonus,'questions99')
+   else{
+    const other=[4,3,2,1].find(b=>topicsFor(b).some(i=>can(b,i)))
+    if(other!==undefined)return questionFor(other,g)
+    again='again-' // Todo usado: mejor repetir que cortar la final.
+   }
   }
  }
  g.lastTopic=pick
  if(pick<subjectCount){
   const items=bank[band][pick].items
-  const [q,a]=take(items,'ladder-bank-'+band+'-'+pick)
-  return [q,a,...shuffle(items.map(row=>row[1]).filter(x=>x!==a)).slice(0,3)]
+  const [q,a]=take(items,again+'ladder-bank-'+band+'-'+pick)
+  return [q,a,...shuffle([...new Set(items.map(row=>row[1]))].filter(x=>x!==a)).slice(0,3)]
  }
- if(pick<subjectCount+2){
-  const start=10*band
-  return take([...facts.slice(start,start+10),...moreFacts.slice(start,start+10)],'questions'+band)
- }
- const i=take(Array.from({length:400},(_,i)=>i),'math'+band)
- return arithmetic(band,i)
-}
-function arithmetic(band,i){
- const a=2+i%20,b=2+Math.floor(i/20)
- const [q,num]=[
-  ['¿Cuánto suman '+a+' y '+b+'?',a+b],
-  ['¿Cuánto es '+a*b+' menos '+a+'?',a*b-a],
-  ['¿Cuánto es '+a+' × '+b+'?',a*b],
-  ['¿Cuánto es '+(a*b*3)+' dividido entre '+b+'?',3*a],
-  ['¿Cuánto es el '+(a*5)+' % de '+(b*20)+'?',a*b]
- ][band]
- return [q,String(num),String(num+1),String(num-1),String(num+3)]
+ return take(factsFor(band),again+'questions'+band)
 }
 
 const rebus={Cine:puzzles}
@@ -3236,7 +3219,8 @@ function challenge(r,saved){
    const alternatives=[...new Set(candidates.map(x=>x.answer))].slice(0,3)
    quiz(q,a,alternatives)
   }else if(stage===7){
-   const band=g.tie?4:Math.min(4,Math.floor(g.level/2))
+   // Sin las preguntas más fáciles: se empieza en la segunda banda y la última pesa más.
+   const band=g.tie?4:[1,1,2,2,3,3,3,4,4,4][g.level]
    const [q,a,...wrong]=questionFor(band,g)
    quiz(q,a,wrong)
   }
@@ -3348,7 +3332,11 @@ function challenge(r,saved){
    if(g.tie){r.score=0;return finishTurn('answer')}
    if(pass)r.end-=5000
    else if(correct)g.level++
-   else if(g.level%3)g.level--
+   else{
+    // Fallar cuesta más que pasar. Solo se guardan el nivel 3 y el 6.
+    r.end-=8000
+    if(![0,3,6].includes(g.level))g.level--
+   }
    receipt.points=steps[g.level]-r.score;r.score=steps[g.level]
    if(g.level===10||Date.now()>=r.end)return finishTurn(g.level===10?'¡Cima alcanzada!':'Tiempo agotado')
   }else{

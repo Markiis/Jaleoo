@@ -39,13 +39,13 @@
   banner.append(title,row);document.body.append(banner)
   timer=setTimeout(()=>{close();next?.()},1750)
  }
- /* Ten steps. 3, 6 and 9 are safe. */
+ /* Ten steps. 3 and 6 are safe. */
  window.jaleooStairs=(level,tie)=>{
   const value=Number(level)||0
   if(tie)return '<div class="stairs tie" role="img" aria-label="Desempate"><strong>★</strong>Desempate</div>'
-  return '<div class="stairs" role="img" aria-label="Nivel '+value+' de 10. Seguros: 3, 6 y 9">'+Array.from({length:10},(_,i)=>{
+  return '<div class="stairs" role="img" aria-label="Nivel '+value+' de 10. Seguros: 3 y 6">'+Array.from({length:10},(_,i)=>{
    const n=i+1
-   return '<span class="'+(n<=value?'lit ':'')+(n===value?'here ':'')+(n===value+1?'aim ':'')+(n%3?'':'safe')+'" style="--i:'+n+'"><b>'+n+'</b></span>'
+   return '<span class="'+(n<=value?'lit ':'')+(n===value?'here ':'')+(n===value+1?'aim ':'')+(n===3||n===6?'safe':'')+'" style="--i:'+n+'"><b>'+n+'</b></span>'
   }).join('')+'</div>'
  }
  window.jaleooTurn=function(s={}){
