@@ -11,12 +11,25 @@ Extrae el ZIP completo. Con Node.js 24 o posterior instalado, haz doble clic en 
 3. Pulsa Crear sala. El dispositivo que crea la sala dirige la partida y puede jugar con «Participar también».
 4. Escanea el QR con cada móvil. También puedes abrir en cada uno la dirección de la red local que aparece en Conexión manual, sin la parte ?sala=..., pulsar Unirme a una sala e introducir los seis dígitos. El código solo funciona dentro del mismo servidor.
 5. Introduce dos nombres distintos. Coloca uno en cada equipo y pulsa Ensayar con 2 móviles. Para competir normalmente se necesitan dos personas por equipo. El infiltrado se juega con tres o más participantes, sin equipos.
-6. Los jugadores utilizan sus pantallas; en Android el móvil vibra cuando llega tu turno. El anfitrión pasa de turno y confirma los finalistas. Puedes simular aciertos en Mímica y La Puja cuando no tengas compañeros. No enseñes las respuestas a quien debe adivinar.
-7. Si la página se desconecta, vuelve a la misma pestaña. El reloj sigue en marcha. Volver a la sala reinicia la partida. Ctrl+C detiene el servidor. Al reiniciarlo en la misma carpeta, el anfitrión puede reanudar las partidas guardadas.
+6. Los jugadores utilizan sus pantallas; en Android el móvil vibra cuando llega tu turno. Cualquiera que juegue puede empezar la partida, pasar de turno, confirmar los finalistas y saltar el turno de quien falte antes de que empiece. No hace falta que nadie dirija. Puedes simular aciertos en Mímica y La Puja cuando no tengas compañeros. No enseñes las respuestas a quien debe adivinar.
+7. Si la página se desconecta, vuelve a la misma pestaña. El reloj sigue en marcha. Volver a la sala reinicia la partida. Ctrl+C detiene el servidor. Al reiniciarlo en la misma carpeta, cualquier jugador puede reanudar las partidas guardadas.
 
 ### Dirección jaleoo.local
 
 Con el servidor encendido, el QR lleva a `http://jaleoo.local` en lugar de a una dirección con números. Si un móvil no la abre (por ejemplo, Android anterior a la versión 12), elige la dirección con números en «Dirección del QR», en la sala de espera del portátil. Al arrancar con «Iniciar Jaleoo.bat», el portátil también abre `http://jaleoo.local`. Para instalar Jaleoo o jugar en el portátil con el servidor apagado, abre en su lugar `http://127.0.0.1:3210`: el navegador solo lo permite ahí. Las estadísticas y ajustes guardados en una dirección no aparecen en la otra. Hace falta que el puerto 80 esté libre y que Windows deje a Node.js usar la red privada; si no, todo funciona como antes, con la dirección numérica.
+
+## Jugar con datos móviles
+
+Por defecto solo entran móviles de la misma wifi. Para quien use datos o esté en otra casa:
+
+1. Crea la sala en el portátil y pulsa «Permitir datos móviles», debajo del QR.
+2. La primera vez, pulsa «Descargar y permitir». Jaleoo baja cloudflared, el programa gratuito de Cloudflare (56 MB, sin cuenta), comprueba que sea el original y lo guarda en la carpeta .jaleoo-tunel. La descarga automática es para Windows de 64 bits. En otros sistemas, instala cloudflared y vuelve a intentarlo.
+3. En unos diez o veinte segundos el QR cambia. El nuevo sirve con wifi y con datos. Actívalo antes de que entren los jugadores: quien ya estaba dentro puede seguir con la dirección de la wifi.
+
+- Mientras está encendido, cualquiera con el enlace puede llegar a esa sala desde Internet. Desde fuera solo se entra y se juega: no se pueden crear salas, quitar jugadores ni ver otras salas.
+- Se apaga con «Cerrar entrada desde Internet», al borrar la sala, tras media hora sin actividad o al cerrar Jaleoo. Cloudflare limita las aperturas seguidas y puede bloquear más de media hora, así que es mejor encenderlo una vez por noche. Cada vez la dirección es distinta: si se cierra a mitad, los de fuera tienen que volver a entrar con un código de «Recuperar jugador».
+- La conexión va cifrada y pasa por Cloudflare. Es un servicio gratuito pensado para pruebas, sin garantía de disponibilidad.
+- Cada móvil gasta unos 15 MB por hora. El vídeo de Dale al Play se suma a eso, solo en el móvil que pincha.
 
 ## Imprevistos a mitad de partida
 
@@ -33,7 +46,7 @@ Elige Jugar en un dispositivo o abre local.html directamente. Introduce nombres 
 
 ## Reglas y puntos
 
-En el concurso, salvo la final, el tamaño del equipo más numeroso determina las rondas. Si el equipo es menor, sus jugadores rotan de nuevo. Solo se permite ayuda en Mímica y La Puja. Las infracciones verbales requieren arbitraje humano. El anfitrión puede anular turnos.
+En el concurso, salvo la final, el tamaño del equipo más numeroso determina las rondas. Si el equipo es menor, sus jugadores rotan de nuevo. Solo se permite ayuda en Mímica y La Puja. Las infracciones verbales requieren arbitraje humano. Quien creó la sala puede anular un turno en marcha.
 
 - Mímica. Diez tarjetas en 90 segundos por turno. Todos pasan por el papel de mimo. Se promedian los puntos de los turnos, con 10 por acierto.
 - Giro clave. Dos rivales comparten un panel. El equipo que empieza alterna entre rondas. Cada turno dura 30 segundos. Puedes resolver en cualquier momento, aunque no se haya descubierto ninguna letra. Al pulsar Resolver tienes 40 segundos propios y ya no se vuelve a las letras. No importan tildes, mayúsculas ni signos, y se perdona una errata a partir de diez letras y dos a partir de veinte, salvo que lo escrito se parezca igual o más a otro panel (gato no vale por pato). Tras elegir una letra, decides si resolver o pasar el turno. Las letras suman hasta 70 puntos por jugador. Resolver o completar el panel da 100 en total. Fallar o agotar el tiempo pasa el turno. Dos turnos seguidos sin letra ni acierto cierran el panel. Ambos conservan sus puntos. El marcador suma la parte proporcional de cada ronda.
@@ -49,7 +62,7 @@ Las pruebas individuales se promedian al final de cada bloque. Gran Jaleoo suma 
 
 ## Red y almacenamiento
 
-Solo para una red de confianza. El servidor rechaza equipos de fuera de tu red y direcciones que no sean las suyas (por eso tampoco funciona a través de un túnel), bloquea durante un minuto a quien pruebe 20 códigos equivocados distintos y admite 60 jugadores por sala y 30 salas nuevas cada diez minutos. El servidor escucha por HTTP sin cifrado en las interfaces del portátil. No abras puertos al exterior. Si Windows pide permiso, utiliza una red privada de confianza. Si la zona wifi aísla los móviles, prueba la wifi doméstica. Si hay varias direcciones, selecciona la que corresponda a la wifi en el desplegable del portátil. Los archivos de .jaleoo-rooms contienen los nombres, datos de acceso y el estado de las partidas. Las salas caducan tras seis horas de inactividad y se eliminan al arrancar o durante la limpieza periódica. Los resultados no se sincronizan en la nube.
+Solo para una red de confianza. El servidor rechaza equipos de fuera de tu red y direcciones que no sean las suyas (la única excepción es «Permitir datos móviles», apagada por defecto), bloquea durante un minuto a quien pruebe 20 códigos equivocados distintos y admite 60 jugadores por sala y 30 salas nuevas cada diez minutos. El servidor escucha por HTTP sin cifrado en las interfaces del portátil. No abras puertos al exterior. Si Windows pide permiso, utiliza una red privada de confianza. Si la zona wifi aísla los móviles, prueba la wifi doméstica. Si hay varias direcciones, selecciona la que corresponda a la wifi en el desplegable del portátil. Los archivos de .jaleoo-rooms contienen los nombres, datos de acceso y el estado de las partidas. Las salas caducan tras seis horas de inactividad y se eliminan al arrancar o durante la limpieza periódica. Los resultados no se sincronizan en la nube.
 
 ## Desarrollo
 
@@ -88,7 +101,7 @@ El servidor guarda las salas en .jaleoo-rooms dentro de la carpeta de Jaleoo. Gu
 
 1. Deja abiertas las pestañas de los jugadores y reinicia el servidor en el mismo portátil, desde la misma carpeta y con la misma dirección y puerto.
 2. Si se abre otra pestaña, pulsa «Volver a la sala» en el mismo navegador y perfil. También puedes volver a entrar con el código desde ese navegador. No borres sus datos.
-3. El anfitrión debe pulsar «Reanudar partida» cuando los participantes estén conectados. Si solo se corta el wifi de un participante y el servidor sigue en marcha, la partida continúa.
+3. El anfitrión o cualquier jugador debe pulsar «Reanudar partida» cuando los participantes estén conectados. Si solo se corta el wifi de un participante y el servidor sigue en marcha, la partida continúa.
 
 Al actualizar guarda tanto .jaleoo-history.json como .jaleoo-rooms. La carpeta de salas incluye nombres, respuestas y credenciales de las sesiones. No la publiques ni la compartas. El acceso desde otro navegador no recupera la identidad del jugador. La partida de un dispositivo funciona de forma independiente y no se recupera al cerrar su pestaña.
 ## Opciones de partida e instalación

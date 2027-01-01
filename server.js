@@ -7,7 +7,7 @@ let named=false
 const ips=()=>Object.values(os.networkInterfaces()).flat().filter(i=>i.family==='IPv4'&&!i.internal&&!i.address.startsWith('169.254.')).map(i=>i.address)
 const addresses=()=>{const list=ips();return named&&list.length?['jaleoo.local',...list]:list}
 function qr(url){
- const q=new QR(4,1);q.addData(url);q.make()
+ const q=new QR(0,1);q.addData(url);q.make()
  const w=q.getModuleCount()+8
  let path=''
  q.modules.forEach((row,y)=>row.forEach((on,x)=>{if(on)path+='M'+(x+4)+' '+(y+4)+'h1v1h-1z'}))
@@ -56,14 +56,26 @@ function portrait(rgb){
  header.writeUInt32BE(128);header.writeUInt32BE(128,4);header[8]=8;header[9]=2
  return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',header),chunk('IDAT',require('node:zlib').deflateSync(rows)),chunk('IEND',Buffer.alloc(0))])
 }
-const server=http.createServer(async(req,res)=>{
+// Salas que admiten gente de fuera de la wifi, y solo mientras el túnel está abierto.
+const tunnel=require('./tunnel')((req,res)=>handle(req,res,true))
+const outside=session=>!!session?.outside&&tunnel.state==='on'
+const doors=session=>outside(session)?[tunnel.host,...addresses()]:addresses()
+// Al borrar una sala se espera un poco para que los móviles de fuera se enteren.
+const closeIdle=()=>{if(tunnel.state!=='off'&&![...rooms.values()].some(x=>x.outside&&Date.now()-x.last<1800000))tunnel.stop()}
+setInterval(closeIdle,60000).unref()
+// Las direcciones IPv6 de un mismo móvil cambian: cuenta la red, no cada una.
+const caller=ip=>ip?.includes(':')?ip.split(':').slice(0,4).join(':'):ip||'fuera'
+async function handle(req,res,remote=false){
  res.setHeader('Cache-Control','no-store')
  const send=(data,type='application/json')=>{res.setHeader('Content-Type',type+'; charset=utf-8');res.end(type==='application/json'?JSON.stringify(data):data)}
  try{
-  const from=req.socket.remoteAddress
-  if(!local(from)||!known(req.headers.host)){res.writeHead(403,{'Content-Type':'text/plain; charset=utf-8'});return res.end('Abre Jaleoo con la dirección que sale en pantalla, desde la misma wifi.')}
+  const from=remote?caller(req.headers['cf-connecting-ip']):req.socket.remoteAddress
+  if(remote?!tunnel.host||req.headers.host!==tunnel.host:!local(from)||!known(req.headers.host)){res.writeHead(403,{'Content-Type':'text/plain; charset=utf-8'});return res.end('Abre Jaleoo con la dirección que sale en pantalla, desde la misma wifi.')}
   res.setHeader('X-Content-Type-Options','nosniff')
-  const url=new URL(req.url,'http://localhost'),host=from==='127.0.0.1'
+  if(remote)res.setHeader('X-Robots-Tag','noindex')
+  const url=new URL(req.url,'http://localhost'),host=!remote&&from==='127.0.0.1'
+  // Desde fuera solo existen las salas que se han abierto.
+  const visit=id=>{const s=rooms.get(id);return remote&&!outside(s)?undefined:s}
   // /dj se enmarca desde otro nombre del mismo equipo (ver djHost en app.js).
   if(url.pathname!=='/dj')res.setHeader('X-Frame-Options','SAMEORIGIN')
   if(url.pathname==='/guia.mp4'){
@@ -92,13 +104,14 @@ const server=http.createServer(async(req,res)=>{
   if(Object.hasOwn(files,url.pathname))return send(fs.readFileSync(__dirname+'/'+files[url.pathname]),url.pathname==='/studio.css'?'text/css':url.pathname.endsWith('.js')?'text/javascript':'text/html')
   if(url.pathname==='/qr'){
    const id=url.searchParams.get('sala');check(!guesses.full(from),SLOW)
-   if(!rooms.has(id))guesses.hit(from,id)
-   check(rooms.has(id))
-   const ip=url.searchParams.get('ip');check(addresses().includes(ip))
-   return send(qr('http://'+ip+(ip.endsWith('.local')?'':':'+port)+'/?sala='+id),'image/svg+xml')
+   const session=visit(id)
+   if(!session)guesses.hit(from,id)
+   check(session)
+   const ip=url.searchParams.get('ip');check(doors(session).includes(ip))
+   return send(qr(ip===tunnel.host?'https://'+ip+'/?sala='+id:'http://'+ip+(ip.endsWith('.local')?'':':'+port)+'/?sala='+id),'image/svg+xml')
   }
   if(url.pathname==='/foto'){
-   const p=rooms.get(url.searchParams.get('sala'))?.game.room.players.find(x=>x.portrait&&x.portrait.id===url.searchParams.get('id'))
+   const p=visit(url.searchParams.get('sala'))?.game.room.players.find(x=>x.portrait&&x.portrait.id===url.searchParams.get('id'))
    if(!p){res.writeHead(404);return res.end()}
    res.setHeader('Content-Type','image/png')
    res.setHeader('Cross-Origin-Resource-Policy','same-origin')
@@ -106,14 +119,17 @@ const server=http.createServer(async(req,res)=>{
   }
   const withPhoto=url.pathname==='/api/foto'
   check((withPhoto||url.pathname==='/api')&&req.method==='POST'&&req.headers['content-type']==='application/json')
-  check(!req.headers.origin||req.headers.origin==='http://'+req.headers.host)
+  check(!req.headers.origin||req.headers.origin===(remote?'https://':'http://')+req.headers.host)
   if(host)check(['127.0.0.1','localhost'].some(h=>req.headers.host===h+':'+port||named&&req.headers.host===h))
   let raw='';for await(const chunk of req){raw+=chunk;check(raw.length<(withPhoto?69632:4096))}
 
   const b=JSON.parse(raw)
   if(withPhoto)check(b.op==='join')
   const photo=withPhoto?portrait(b.photo):null
+  // Desde fuera se entra y se juega: la llave de quien dirige no vale.
+  if(remote)delete b.admin
   if(b.op==='create'){
+   check(!remote,'Las salas se crean desde la wifi del anfitrión.')
    check(Number.isInteger(b.mode)&&b.mode>=-1&&b.mode<=9)
    check(!creations.full(from),'Demasiadas salas nuevas. Espera unos minutos.')
    let id;do{id=String(randomInt(100000,1000000))}while(rooms.has(id))
@@ -124,7 +140,7 @@ const server=http.createServer(async(req,res)=>{
    save(rooms.get(id))
    return send({...game.view(true),admin})
   }
-  const session=rooms.get(b.code)
+  const session=visit(b.code)
   // Checking the home screen must not refresh a room's inactivity deadline.
   if(b.op==='recoverable'){
    const r=session?.game.room
@@ -137,10 +153,16 @@ const server=http.createServer(async(req,res)=>{
   const inside=!!session&&(session.admin===b.admin||!!b.key&&session.game.room.players.some(p=>p.key===b.key))
   check(inside||!guesses.full(from),SLOW)
   if(!session){guesses.hit(from,String(b.code));return send({phase:'entry'})}
-  if(b.op==='close'){check(b.admin===session.admin);drop(b.code);return send({closed:true})}
+  if(b.op==='close'){check(b.admin===session.admin);drop(b.code);setTimeout(closeIdle,5000).unref();return send({closed:true})}
   session.last=Date.now()
   const {room,view,action,expire}=session.game
   const owner=b.admin===session.admin
+  if(b.op==='tunnel'){
+   check(owner)
+   session.outside=b.on===true
+   if(session.outside)tunnel.start(b.agreed===true);else closeIdle()
+   b.op=undefined
+  }
   // A display may be the only open client. Commit deadline transitions
   // before processing a stale input, even if its revision is rejected.
   if(!session.paused){
@@ -175,16 +197,17 @@ const server=http.createServer(async(req,res)=>{
    return send({...view(false,p.key,b.code),key:p.key})
   }
   if(b.op==='watch'){
-   session.watched=Date.now()
+   // Un plató en una pestaña tapada no enseña el tablero.
+   if(b.visible!==false)session.watched=Date.now()
    if(session.paused)return send({phase:'paused',mode:room.mode,names:room.names,scores:room.scores})
-   return send(tvView(room,view(true),addresses))
+   return send(tvView(room,view(true),()=>doors(session)))
   }
   if(session.paused){
-   if(b.op==='resume'&&owner){
+   const p=room.players.find(x=>x.key===b.key)
+   if(b.op==='resume'&&(owner||p)){
     resume(session);save(session);b.op=undefined
    }else{
-    const p=room.players.find(x=>x.key===b.key)
-    return send({phase:'paused',code:b.code,host:owner,me:p?.name,mode:room.mode,stage:room.stage,rev:room.rev,names:room.names,scores:room.scores})
+    return send({phase:'paused',code:b.code,host:owner,lead:owner||!!p,me:p?.name,mode:room.mode,stage:room.stage,rev:room.rev,names:room.names,scores:room.scores})
    }
   }
   if(b.op==='join')check(room.players.length<60,'La sala está llena.')
@@ -199,9 +222,14 @@ const server=http.createServer(async(req,res)=>{
   }
   const shown=view(owner,key||b.key,b.code)
   if(shown.stage===5)shown.tv=tv
+  if(shown.ips){
+   shown.ips=doors(session)
+   shown.net={state:session.outside?tunnel.state:'off',progress:tunnel.progress,...(outside(session)?{host:tunnel.host}:{})}
+  }
   send({...shown,key})
- }catch(e){send({error:e.message})}
-})
+ }catch(e){send({error:e.code?'No se pudo completar la acción.':e.message})}
+}
+const server=http.createServer((req,res)=>handle(req,res))
 server.on('error',error=>{
  if(error.code==='EADDRINUSE' && port!==0){
   console.warn('El puerto '+port+' está ocupado. Buscando otro libre…')

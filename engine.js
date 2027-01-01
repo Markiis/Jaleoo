@@ -3293,15 +3293,15 @@ function challenge(r,saved){
   }
   if(r.phase==='play'&&Date.now()>=r.end){finishTurn('Tiempo agotado');r.rev++}
  }
- function act(b,host){
+ function act(b,host,lead){
   const op=b.op
-  if(stage===8)return infiltrator(b,host)
-  if(host&&r.phase==='select'&&op==='select'){
+  if(stage===8)return infiltrator(b,lead)
+  if(lead&&r.phase==='select'&&op==='select'){
    const finalists=r.teams.map((t,i)=>t.find(p=>p.id===b['p'+i]))
    check(finalists.every(Boolean));g.finalists=finalists;return setup()
   }
-  if(host&&op==='next'&&r.phase==='summary')return next()
-  if(host&&op==='void'&&['play','observe','ready'].includes(r.phase)){r.score=g.correct=g.level=0;return finishTurn('Turno anulado')}
+  if(lead&&op==='next'&&r.phase==='summary')return next()
+  if(op==='void'&&(host&&['play','observe'].includes(r.phase)||lead&&r.phase==='ready')){r.score=g.correct=g.level=0;return finishTurn('Turno anulado')}
   check(active().key===b.key)
   if(r.phase==='ready'&&op==='go'){
    r.end=Date.now()+(stage===5?20000:g.seconds*1000)
@@ -3345,8 +3345,8 @@ function challenge(r,saved){
   }
   question()
  }
- function infiltrator(b,host){
-  if(host&&b.op==='next'&&r.phase==='debate'){setPhase('vote');return}
+ function infiltrator(b,lead){
+  if(lead&&b.op==='next'&&r.phase==='debate'){setPhase('vote');return}
   const p=people.find(p=>p.key===b.key);check(p)
   if(r.phase==='roles'&&b.op==='seen'){
    g.seen.add(p.id);if(g.seen.size===people.length)setPhase('debate');return
@@ -3592,9 +3592,11 @@ function expireTurn(){
   return
  }
 if(room.phase==='play'&&Date.now()>=room.end){if(room.stage===1&&room.duel)passPanel('Tiempo agotado · cambia el turno');else finish('timeout')}}
+// Puede no haber nadie dirigiendo: quien juega también empieza, da paso, elige finalistas, reanuda y salta turnos sin empezar.
+const leads=(host,key)=>host||!!key&&room.players.some(p=>p.key===key&&!p.gone)
 function playAction(b,host){
- const r=room
- if(host&&(b.op==='reset'||b.op==='repeat')){
+ const r=room,lead=leads(host,b.key)
+ if((b.op==='reset'||b.op==='repeat')&&(host||lead&&r.phase==='done')){
   check(b.code===r.code&&b.rev===r.rev,'La partida ha cambiado.')
   const repeat=b.op==='repeat'
   if(repeat)check(r.phase==='done'&&mode!==-1)
@@ -3605,7 +3607,7 @@ function playAction(b,host){
  }
  check(b.code===r.code,'La sala ha cambiado. Escanea el QR de nuevo.')
  if(b.op==='pause'||b.op==='resume'){
-  check(host&&!['lobby','done','empty'].includes(r.phase))
+  check((host||lead&&b.op==='resume')&&!['lobby','done','empty'].includes(r.phase))
   if(b.op==='resume'){if(r.paused)resumeRoom(r)}
   else if(!r.paused){r.paused=Date.now();r.rev++}
   return
@@ -3642,20 +3644,20 @@ function playAction(b,host){
   }
   r.rev++;return
  }
- if(host&&(b.op==='next'&&r.phase==='summary'||b.op==='select'&&r.phase==='select'))seat()
- if(r.stage>=3){r.extra.act(b,host);r.rev++;return}
+ if(lead&&(b.op==='next'&&r.phase==='summary'||b.op==='select'&&r.phase==='select'))seat()
+ if(r.stage>=3){r.extra.act(b,host,lead);r.rev++;return}
  if(r.stage===2){
   const a=r.game.a
-  if(['void','next'].includes(b.op))check(host)
+  if(['void','next'].includes(b.op))check(host||lead&&(b.op==='next'||r.phase==='ready'))
   else check(['bid','pass','go','hit','skip','defer','undo'].includes(b.op)&&(a.reps[a.side].key===b.key||host&&b.op==='undo'),'No eres el portavoz activo.')
   auctionAction(b.op,Number(b.id));return
  }
- if(host&&r.phase==='lobby'){
-  if(b.op==='shuffle'){
+ if(lead&&r.phase==='lobby'){
+  if(host&&b.op==='shuffle'){
    check(r.players.length>0,'La sala está vacía.')
    shuffle(r.players).forEach((p,i)=>p.team=i%2)
   }
-  else if(b.op==='move'||b.op==='remove'){
+  else if(host&&(b.op==='move'||b.op==='remove')){
    const p=r.players.find(p=>p.id===b.id);check(p)
    if(b.op==='move')p.team=1-p.team
    else r.players=r.players.filter(x=>x!==p)
@@ -3669,7 +3671,7 @@ function playAction(b,host){
    r.rounds=Math.max(...r.teams.map(t=>t.length))
    r.breakdown=[];r.honours={};r.stage=undefined;r.step=0;r.sum=[0,0];advance(mode===-1?0:mode)
   }else check(false)
- }else if(host&&b.op==='next'&&r.phase==='summary'){
+ }else if(lead&&b.op==='next'&&r.phase==='summary'){
   r.step+=r.stage===1&&r.duel?2:1
   if(r.step===2*r.rounds){
    r.scores=r.scores.map((n,i)=>n+Math.round(r.sum[i]/r.rounds))
@@ -3678,7 +3680,7 @@ function playAction(b,host){
    if(!r.stage&&r.step%2===0)r.deck=mimeDeck()
    ready()
   }
- }else if(host&&b.op==='void'&&['ready','play'].includes(r.phase)){r.score=0;finish('void')}
+ }else if(b.op==='void'&&(host&&r.phase==='play'||lead&&r.phase==='ready')){r.score=0;finish('void')}
  else if(b.op==='undo'){
   // La última tarjeta cierra el turno, así que también se puede deshacer desde el resumen.
   check(r.stage===0&&r.lastMark&&(host||r.active.key===b.key)&&(r.phase==='play'||r.phase==='summary'&&r.reason==='deck'),'No hay nada que deshacer.')
@@ -3775,7 +3777,7 @@ function view(host,key,code){
 function projectView(host,key,code){
  const r=room,p=r.players.find(p=>p.key===key)
  if(!host&&!p&&code!==r.code)return {phase:'entry'}
- const v={host,mode,practice:!!r.practice,code:r.code,rev:r.rev,phase:r.phase,me:p?.name,names:r.names,scores:r.scores}
+ const v={host,lead:leads(host,key),mode,practice:!!r.practice,code:r.code,rev:r.rev,phase:r.phase,me:p?.name,names:r.names,scores:r.scores}
  if(r.phase==='empty')return {...v,stage:r.stage,storage:r.storage}
  if(r.paused)return {...v,phase:'paused',stage:r.stage}
  if(mode===-1)v.program=r.program

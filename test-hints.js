@@ -42,7 +42,7 @@ for(const [level,points] of [[1,[40,30]],[2,[25,20]],[3,[15,10]]]){
  // Dos por equipo: en la segunda vuelta nadie repite rival.
  const r={teams:[[{key:'A'},{key:'a'}],[{key:'B'},{key:'b'}]],rounds:2,scores:[0,0],rev:0},pairs=new Set()
  const m=require('./music')(r,null,{shuffle:x=>x,randomInt:()=>0,library:{},honour(){},check:assert,advance(){}})
- for(let i=0;i<4;i++){pairs.add(m.g.reps.map(p=>p.key).join());r.phase='summary';m.act({op:'next'},true)}
+ for(let i=0;i<4;i++){pairs.add(m.g.reps.map(p=>p.key).join());r.phase='summary';m.act({op:'next'},true,true)}
  assert.equal(pairs.size,4)
 }
 // Draw every track and verify both private and public clues.

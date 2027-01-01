@@ -434,6 +434,8 @@ main.lobby{width:min(100% - 2rem,76rem)}
 .invite img{width:min(100%,23vh,14rem);aspect-ratio:1}
 .invite strong{font-size:2.5rem;font-weight:900;font-stretch:112%;line-height:1;font-variant-numeric:tabular-nums}
 .invite details{padding:0}
+.netGate{display:grid;justify-items:center;gap:.5rem;width:100%;text-align:center}
+.netGate p{margin:0}
 .invite code{font-size:1rem;overflow-wrap:anywhere;user-select:all}
 .invite label{width:100%;text-align:left}
 .roster{display:grid;gap:.8rem;min-width:0;width:100%}
@@ -723,7 +725,7 @@ body.tv{height:100vh;height:100dvh;font-size:1.25rem}
 .tv main .panel{display:flex;flex-wrap:wrap;justify-content:center;gap:1rem 2.4rem;max-width:none;font-size:0;letter-spacing:0}
 .tv .panel .piece{gap:.35rem}
 .tv .panel i{width:min(5.4rem,10vh,calc(97cqw/var(--n) - .35rem));font-size:min(3.9rem,7.2vh,calc(66cqw/var(--n)));border-radius:.4rem}
-.tv>footer{display:flex;align-items:stretch;flex:none;background:var(--ink);border-top:.35rem solid var(--sun)}
+.tv>footer{position:sticky;bottom:0;z-index:5;display:flex;align-items:stretch;flex:none;background:var(--ink);border-top:.35rem solid var(--sun)}
 .tv>footer>*{display:flex;align-items:center;padding:.6rem 1.4rem}
 .tv #show{background:var(--sun);color:var(--ink);font-size:1.7rem;font-weight:900;font-stretch:110%}
 .tv #round{flex:1;font-weight:700}
@@ -731,6 +733,7 @@ body.tv{height:100vh;height:100dvh;font-size:1.25rem}
 .tv>footer div{gap:.6rem}
 .tv>footer button{background:#ffffff1f;color:#fff;box-shadow:none;font-size:1rem}
 @media(hover:hover) and (pointer:fine){.tv>footer button:not(:disabled):hover{background:#ffffff3d}}
+.tv>footer #next:not(:disabled){background:var(--sun);color:var(--ink);font-weight:800}
 .tv .cut{display:grid;justify-items:center;gap:1.5rem;animation:pop .45s var(--out)}
 .tv .cut img{width:min(34vh,40vw);animation:roll .8s var(--out)}
 .tv .cut h1{font-size:clamp(2.4rem,11vw,8rem);font-stretch:120%}

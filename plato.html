@@ -9,7 +9,7 @@
 <input id="musicVolume" type="range" min="0" max="100" step="1" value="32">
 <button id="musicMute" type="button">Silenciar música</button>
 <label class="mixCheck"><input id="clockSound" type="checkbox" checked>Tictac en los últimos 5 segundos</label></fieldset><button type="submit" class="primary">Listo</button></form></dialog><main id="stage" aria-live="polite"></main>
-<footer><span id="show"></span><span id="round"></span><span id="status">Conectando…</span><div><button id="audioPanel">Sonido</button><button id="full">Pantalla completa</button></div></footer>
+<footer><span id="show"></span><span id="round"></span><span id="status">Conectando…</span><div><button id="next" hidden></button><button id="back" hidden>Volver a la partida</button><button id="audioPanel">Sonido</button><button id="full">Pantalla completa</button></div></footer>
 <script src="/turns.js"></script><script src="/soundtrack.js"></script><script>
 const $=id=>document.getElementById(id)
 $('audioPanel').onclick=()=>$('tvSound').showModal()
@@ -18,6 +18,29 @@ const games=['Mímica','Giro clave','La Puja','A ojo','Desbloquea','Testigo','Je
 const phases={ready:'Preparando turno',summary:'Fin del turno',roles:'Repartiendo papeles',debate:'Ronda de pistas',vote:'Votación',select:'Elegid finalistas',observe:'Memorizando',hintDJ:'Llega una pista',play:'En juego',bid:'Puja abierta',empty:'Prueba no disponible',paused:'Partida en pausa',entry:'Sala no encontrada',done:'Resultado final'}
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const tiles=panel=>'<h1 class="panel" role="img" aria-label="'+esc(panel).replaceAll('"','&quot;')+'">'+panel.split(' ').map(word=>'<span class="piece" style="--n:'+word.length+'">'+[...word].map(c=>c==='_'?'<i class="blank"></i>':'<i>'+esc(c)+'</i>').join('')+'</span>').join('')+'</h1>'
+// El navegador guarda la llave de quien creó la sala o juega en ella; abierto ahí, el plató también hace avanzar la partida.
+const saved=()=>{try{return JSON.parse(localStorage['jaleooRoom'+code]||'null')||{}}catch{return {}}}
+const ask=async data=>(await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,...data}),signal:requestSignal(3000)})).json()
+let step
+function controls(s){
+ const {admin,key,me}=saved()
+ // En Testigo, quien juega en este mismo equipo empieza a memorizar con el tablero ya delante.
+ step=(admin||key)&&['summary','debate'].includes(s.phase)?'next':key&&me===s.active&&s.phase==='ready'&&s.stage===5?'go':''
+ $('back').hidden=s.phase==='entry'||!(window.opener||admin||key)
+ $('next').hidden=!step
+ $('next').textContent=step==='go'?'Memorizar · 20 s':s.phase==='debate'?'Ir a la votación':'Continuar'
+ $('next').disabled=false
+}
+$('next').onclick=async()=>{
+ const {admin,key}=saved(),op=step;$('next').disabled=true
+ try{
+  const s=await ask({admin,key})
+  if(op==='go'?s.mine&&s.phase==='ready':s.lead&&['summary','debate'].includes(s.phase))await ask({admin,key,rev:s.rev,op})
+ }catch{}
+ $('next').disabled=false
+}
+// La pestaña de la partida sigue detrás: basta con cerrar esta. Si el navegador no deja, se abre aquí mismo.
+$('back').onclick=()=>{window.close();setTimeout(()=>{location.href='/?sala='+code},300)}
 let last='',until=0,previous,transition=0,turn='',span=0
 $('full').onclick=async()=>{try{if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document);else await (document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen).call(document.documentElement)}catch{$('full').textContent='Usa el menú del navegador'}}
 document.onwebkitfullscreenchange=document.onfullscreenchange=()=>$('full').textContent=(document.fullscreenElement||document.webkitFullscreenElement)?'Salir de pantalla completa':'Pantalla completa'
@@ -94,7 +117,7 @@ function render(s){
  const cut=performance.now()<transition&&['ready','spinDJ'].includes(f)
  const key=JSON.stringify({...s,ms:undefined,cut})
  if(key===last)return
- last=key;clearInterval(flip)
+ last=key;clearInterval(flip);controls(s)
  $('status').textContent=s.phase==='entry'?'Sin sala '+code:'●  En directo · Sala '+code
  $('show').textContent=game
  $('round').textContent=s.round&&s.rounds&&(i<7||i===9)?'Ronda '+s.round+' de '+s.rounds:count!=null?count+' participantes':''
@@ -168,7 +191,7 @@ function render(s){
  }
  const roster=i===9&&side==null?s.reps:i===9?[s.reps?.[side]]:[active]
  const badges=roster?.some(n=>face(n))?'<div class="studioPlayers">'+roster.map(n=>'<span>'+face(n)+esc(n||'')+'</span>').join('')+'</div>':''
- $('stage').innerHTML='<section'+(f==='done'&&[0,1].includes(s.winner)?' class="champion win'+s.winner+'"':'')+'>'+badges+'<small>'+esc(top)+'</small>'+(s.panel?tiles(s.panel):'<h1>'+esc(title)+'</h1>')+'<p>'+esc(note)+'</p>'+liveAnswer(s)+'</section>'
+ $('stage').innerHTML='<section'+(f==='done'&&[0,1].includes(s.winner)?' class="champion win'+s.winner+'"':'')+'>'+badges+'<small>'+esc(top)+'</small>'+(s.panel?tiles(s.panel):'<h1>'+esc(title).replaceAll(' · ','&nbsp;· ')+'</h1>')+'<p>'+esc(note)+'</p>'+liveAnswer(s)+'</section>'
 }
 function requestSignal(ms){
  if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')return AbortSignal.timeout(ms)
@@ -180,8 +203,7 @@ function requestSignal(ms){
 async function watch(){
  try{
   const started=performance.now()
-  const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'watch',code}),signal:requestSignal(3000)})
-  const s=await res.json()
+  const s=await ask({op:'watch',visible:!document.hidden})
   if(!s.phase)throw Error()
   if(s.ms>0)s.ms=Math.max(0,s.ms-(performance.now()-started)/2)
   render(s)

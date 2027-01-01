@@ -1,4 +1,5 @@
 .jaleoo-rooms/
+.jaleoo-tunel/
 .jaleoo-history.json*
 node_modules/
 .playwright-mcp/

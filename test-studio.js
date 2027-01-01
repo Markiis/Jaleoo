@@ -34,3 +34,20 @@ g.log[0].selected='respuesta anterior'
 assert.equal(live(7).selected,'respuesta anterior')
 assert(!live(5).selected)
 g.tie=true;assert(!live(7).selected)
+// El plató abierto en el navegador de quien dirige o juega hace avanzar la partida; en cualquier otro solo mira.
+const turnEnd={...base,phase:'summary',points:[10,0],round:1,rounds:2}
+ctx.render(turnEnd);assert(els.next.hidden&&els.back.hidden)
+ctx.localStorage={jaleooRoom123456:JSON.stringify({admin:'llave',key:'silla',me:'Ana'})}
+ctx.render({...turnEnd,round:2});assert(!els.next.hidden&&!els.back.hidden)
+ctx.render(base);assert(els.next.hidden&&!els.back.hidden)
+ctx.render({phase:'debate',stage:8,mode:8,names:base.names,scores:[0,0],count:4});assert(!els.next.hidden&&els.next.textContent==='Ir a la votación')
+ctx.render({...base,stage:5,phase:'ready',memoryGuide:'x',boardType:'y'});assert(!els.next.hidden&&els.next.textContent.startsWith('Memorizar'))
+ctx.render({...base,stage:5,phase:'ready',memoryGuide:'x',boardType:'y',active:'Leo'});assert(els.next.hidden)
+ctx.render({...turnEnd,round:2,rounds:3})
+const sent=[]
+ctx.AbortSignal={timeout(){}}
+ctx.fetch=async(url,o)=>{sent.push(JSON.parse(o.body));return {json:async()=>({lead:true,phase:'summary',rev:7})}}
+els.next.onclick().then(()=>{
+ assert.deepEqual(sent,[{code:'123456',admin:'llave',key:'silla'},{code:'123456',admin:'llave',key:'silla',rev:7,op:'next'}])
+ console.log('OK: se avanza desde el plató')
+})

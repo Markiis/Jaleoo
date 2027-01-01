@@ -41,6 +41,7 @@ JavaScript, HTML y CSS, con Node.js para las salas. **No tiene ninguna dependenc
 ### Decisiones
 
 - **Consultas cortas en lugar de WebSocket.** Con un grupo en la misma wifi, preguntar varias veces por segundo basta, no pide librerías y se recupera solo cuando un móvil se bloquea.
+- **Datos móviles sin abrir el router.** Un túnel gratuito de Cloudflare, apagado por defecto, llega por un puerto aparte: lo que entra por ahí juega, pero no dirige.
 - **El servidor es quien manda.** Cada pantalla recibe solo lo que le toca ver. La palabra del mimo no viaja nunca a los demás móviles.
 - **El tablero de memoria solo sale en la tele.** Una web no puede impedir una captura de pantalla, así que el móvil no llega a recibirlo.
 - **Un motor para todo.** Salas, modo sin conexión y muestra comparten reglas, así que un arreglo vale para los tres.
@@ -73,7 +74,7 @@ El servidor es para una red de confianza, no para exponerlo a Internet. Por eso 
 
 ## Pruebas
 
-32 archivos de prueba, sin librerías. Necesitan `node build.js` antes. Cubren reglas, puntuación, relojes, reconexión, contraste y partidas completas. En Git Bash:
+37 archivos de prueba, sin librerías. Necesitan `node build.js` antes. Cubren reglas, puntuación, relojes, reconexión, contraste y partidas completas. En Git Bash:
 
 ```
 for t in test*.js; do node "$t" || break; done

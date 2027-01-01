@@ -11,7 +11,7 @@ const paths={
 const icon=id=>paths[id]?'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[id]+'"/></svg>':''
 const btn=(op,text,style='',arg='',disabled=false)=>`<button ${disabled?'disabled ':''}data-op="${op}" data-arg="${arg}" class="${style}">${icon(op)}${text}</button>`
 function studioButton(id){
- return '<a class="studioLink" target="_blank" rel="noopener noreferrer" href="/plato?sala='+encodeURIComponent(id)+'">'+icon('local')+' Abrir pantalla de plató ↗</a>'
+ return '<a class="studioLink" target="jaleoo-plato" href="/plato?sala='+encodeURIComponent(id)+'">'+icon('local')+' Abrir pantalla de plató ↗</a>'
 }
 function face(s,name){return globalThis.window?.jaleooFace?.(s,name)||''}
 function joinForm(s){
@@ -51,12 +51,32 @@ async function setPortrait(input){
   if(version===form.photoVersion)submit.disabled=false
  }
 }
+let gate=''
+// Entrada para quien no está en la wifi. La enciende y la apaga quien creó la sala.
+function netPanel(net){
+ if(!net)return ''
+ const start=label=>btn('netOn',label,'flat'),stop=btn('netOff','Cerrar entrada desde Internet','flat')
+ const text={
+  off:start('Permitir datos móviles'),
+  missing:'<p>Falta cloudflared, el programa gratuito de Cloudflare que abre la entrada. Ocupa 56 MB y se guarda en la carpeta de Jaleoo.</p>'+btn('netGet','Descargar y permitir','primary')+btn('netOff','Cancelar','flat'),
+  manual:'<p>Instala cloudflared, el programa gratuito de Cloudflare, y vuelve a intentarlo.</p>'+start('Reintentar'),
+  loading:'<p>Descargando · '+Number(net.progress||0)+' %</p>'+btn('netOff','Cancelar','flat'),
+  starting:'<p>Abriendo la entrada desde Internet…</p>'+btn('netOff','Cancelar','flat'),
+  on:'<p><b>Datos móviles permitidos</b></p>'+stop,
+  busy:'<p>Cloudflare limita las aperturas seguidas. Puede tardar más de media hora en permitir otra.</p>'+start('Reintentar'),
+  error:'<p>No se pudo abrir la entrada. Comprueba la conexión a Internet.</p>'+start('Reintentar')
+ }
+ return '<div class="netGate" role="status">'+(text[net.state]||'')+'</div>'
+}
 function lobby(s,reset){
  const host=s.host
  const infoOpen=app.querySelector?.("#roomInfo")?.checked
+ // Al abrir la entrada desde Internet, el QR pasa a servir para wifi y para datos.
+ if(s.net?.host&&s.net.host!==gate)ip=gate=s.net.host
  if(!s.ips?.includes(ip))ip=s.ips?.[0]
- const link='http://'+ip+(ip?.endsWith('.local')?'':':'+location.port)+'/?sala='+s.code
- const invite=ip?`<aside class="invite"><img alt="Escanea para unirte a la sala" src="/qr?ip=${ip}&sala=${s.code}"><span class="badge">Código de sala</span><strong>${s.code.slice(0,3)} ${s.code.slice(3)}</strong><p>Escanea el QR con tu móvil en la misma red wifi.</p><details><summary>Conexión manual</summary><code>${link}</code></details>${s.ips.length>1?'<label>Dirección del QR<select id="ip">'+s.ips.map(x=>'<option '+(x===ip?'selected':'')+'>'+x+'</option>').join('')+'</select></label>':''}</aside>`:'<aside class="invite">Conecta el portátil a la wifi de los jugadores.</aside>'
+ const far=!!ip&&ip===s.net?.host
+ const link=far?'https://'+ip+'/?sala='+s.code:'http://'+ip+(ip?.endsWith('.local')?'':':'+location.port)+'/?sala='+s.code
+ const invite=ip?`<aside class="invite"><img alt="Escanea para unirte a la sala" src="/qr?ip=${ip}&sala=${s.code}"><span class="badge">Código de sala</span><strong>${s.code.slice(0,3)} ${s.code.slice(3)}</strong><p>${far?'Escanea el QR con tu móvil, con wifi o con datos.':'Escanea el QR con tu móvil en la misma red wifi.'}</p><details><summary>Conexión manual</summary><code>${link}</code></details>${s.ips.length>1?'<label>Dirección del QR<select id="ip">'+s.ips.map(x=>'<option '+(x===ip?'selected':'')+'>'+x+'</option>').join('')+'</select></label>':''}${netPanel(s.net)}</aside>`:'<aside class="invite">Conecta el portátil a la wifi de los jugadores.</aside>'
  const groups=[0,1].map(t=>s.players.filter(p=>p.team===t))
  const music=s.mode===9||s.program?.includes(9)
  const spy=s.mode===8,duo=!music&&!spy&&s.players.length===2
@@ -68,7 +88,7 @@ function lobby(s,reset){
  ${host?'<label class="infoToggle"><input type="checkbox" id="roomInfo" '+(infoOpen?"checked":"")+'> Ver QR y opciones · '+s.code+'</label>':""}
  <div class="roomActions">${studioButton(s.code)}${music?btn('testDJ','Probar sonido y pulsador'):''}${host&&!s.me?btn('hostPlay','Participar también'):''}</div>
  ${s.program?'<p>'+s.program.map(i=>games[i]).join(' · ')+'</p>':''}<div class="${host?'board':''}">${host?invite:''}<div class="roster"><div class="teamTitle"><b class="label">${icon('users')} ${s.players.length} ${s.players.length===1?'jugador':'jugadores'}</b>${host?btn('shuffle','Repartir al azar','','',s.players.length===0):''}</div><div class="grid">${cards}</div></div></div>
- <div class="controls"><p>${host?hint:'Espera a que el anfitrión empiece la partida.'}</p>${host?balanced?btn("practice","Ensayar con 2 móviles","primary"):'<button data-op="start" class="primary" '+(missing?'disabled':'')+'>Empezar partida '+icon('start')+'</button>':''}</div>${reset}`
+ <div class="controls"><p>${hint}</p>${s.lead?balanced?btn("practice","Ensayar con 2 móviles","primary"):'<button data-op="start" class="primary" '+(missing?'disabled':'')+'>Empezar partida '+icon('start')+'</button>':''}</div>${reset}`
 }
 
 const logo='<div class="logo"><i></i>Jaleoo</div><small class="slogan">Que empiece el lío</small>'
@@ -125,8 +145,8 @@ function rememberRoom(s){
    return
   }
   const prev=recentRoom(s.code)
-  if(localStorage.jaleooRecent===s.code&&prev&&prev.admin===admin&&prev.key===key&&Date.now()-prev.time<30000)return
-  localStorage['jaleooRoom'+s.code]=JSON.stringify({admin,key,time:Date.now()})
+  if(localStorage.jaleooRecent===s.code&&prev&&prev.admin===admin&&prev.key===key&&prev.me===s.me&&Date.now()-prev.time<30000)return
+  localStorage['jaleooRoom'+s.code]=JSON.stringify({admin,key,me:s.me,time:Date.now()})
   localStorage.jaleooRecent=s.code
  }catch{}
 }
@@ -180,7 +200,7 @@ async function sync(op,extra={}){
   if(res.ok===false)throw Error('Conexión')
   const s=await res.json();if(id!==requestId)return
   connection(true)
-  if(s.error){if(op!=='buzzDJ')warn(s.error);return}
+  if(s.error){if(op!=='buzzDJ'&&op!=='next')warn(s.error);return}
   if(s.closed){forgetRoom(code);roomSession.remove('code');state={};await returnHome();warn('Sala y fotos borradas.');return}
   if(s.phase==='entry'){forgetRoom(code);stamp='';warn('Sala no encontrada. Comprueba el código.');entry();return}
   if(s.pin){window.alert('Código de regreso de '+s.name+' · '+s.pin+'\nVálido una vez durante 5 minutos. Compártelo solo con esa persona.');return}
@@ -194,7 +214,7 @@ async function sync(op,extra={}){
   if(turn&&!myTurn)globalThis.navigator?.vibrate?.(200)
   myTurn=turn
   state=s
-  const tag=[s.code,s.rev,s.phase,s.me,s.ips,s.tv].join('/')
+  const tag=[s.code,s.rev,s.phase,s.me,s.ips,s.tv,s.net?.state,s.net?.progress].join('/')
   if(tag!==stamp){if(!s.me&&((s.phase==='lobby'&&document.querySelector('#join'))||(!s.host&&document.querySelector('#rejoin')&&!['lobby','done','paused'].includes(s.phase)))&&stamp.startsWith(s.code+'/')){stamp=tag}else{draw(s);stamp=tag}}
   clockFace(s,performance.now()-started)
  }catch(e){if(id===requestId)connection(false)}
@@ -236,7 +256,7 @@ function musicUI(s){
   const reps=s.side==null?s.reps:[s.reps[s.side]]
   html+='<div class="photoDuel">'+reps.map(name=>'<span>'+window.jaleooFace(s,name)+esc(name)+'</span>').join('')+'</div>'
  }
- if(f==='summary')return roundBanner(s)+html+'<h2>'+esc(s.recap[0].solution)+'</h2><p>'+esc(s.recap[1].solution)+'</p>'+(s.host?btn('next',nextLabel(s),'primary'):'<p>Esperando al anfitrión</p>')
+ if(f==='summary')return roundBanner(s)+html+'<h2>'+esc(s.recap[0].solution)+'</h2><p>'+esc(s.recap[1].solution)+'</p>'+(s.lead?btn('next',nextLabel(s),'primary'):'')
  html+='<p>'+(dj?'Eres DJ · Mantén tu pantalla en privado':player?'Representas al '+esc(s.names[s.rep].toLowerCase()):'En juego · '+pair)+'</p>'
  if(f==='spinDJ')return html+(dj?'<div class="discDJ" aria-hidden="true"></div><h2>Sorteando canción</h2>':'<h2>Preparando la ronda</h2>')+time+'<p>DJ · '+s.djs.map(esc).join(' y ')+'</p>'
  if(plays&&s.video)html='<div id="djHeading">'+html
@@ -269,7 +289,7 @@ function musicUI(s){
    html+=btn('voteDJ','Acierto · '+pts+' puntos','primary',pts)+btn('voteDJ','Fallo','flat',0)
   }
  }
- if(s.host&&f!=='celebrateDJ')html+=btn('void','Anular ronda','flat')
+ if(s.host&&f!=='celebrateDJ'||s.lead&&f==='cueDJ')html+=btn('void','Anular ronda','flat')
  return html+(plays&&s.video?'</div>':'')
 }
 let rehearsing=false
@@ -396,7 +416,7 @@ function hostTools(){
  if(!tools.length)return
  const box=document.createElement('div')
  box.className='hostTools'
- box.setAttribute('role','group');box.setAttribute('aria-label','Opciones del anfitrión')
+ box.setAttribute('role','group');box.setAttribute('aria-label','Opciones de la partida')
  box.append(...tools);app.append(box)
 }
 // Rebuilding the screen drops keyboard focus. Return it to the same control or to the new question.
@@ -424,7 +444,7 @@ function paint(s){
  if(s.phase==='paused'){
   clearInterval(timerId)
   const title=games[s.stage]||games[s.mode]||'Gran Jaleoo'
-  return page('<small>'+(screen==='local'?'Partida local':'Sala '+esc(s.code))+'</small><h1>Partida en pausa</h1><h2>'+esc(title)+'</h2><p>'+s.names.map((name,i)=>esc(name)+' · '+s.scores[i]+' pts').join(' &nbsp; / &nbsp; ')+'</p>'+(s.host?'<p>Cuando todo el mundo esté listo, reanuda el turno.</p>'+btn('resume','Reanudar partida','primary'):'<p>Espera a que el anfitrión reanude la partida.</p>')+btn('menu','Menú principal','flat'))
+  return page('<small>'+(screen==='local'?'Partida local':'Sala '+esc(s.code))+'</small><h1>Partida en pausa</h1><h2>'+esc(title)+'</h2><p>'+s.names.map((name,i)=>esc(name)+' · '+s.scores[i]+' pts').join(' &nbsp; / &nbsp; ')+'</p>'+(s.lead?'<p>Cuando todo el mundo esté listo, reanuda el turno.</p>'+btn('resume','Reanudar partida','primary'):'')+btn('menu','Menú principal','flat'))
  }
  if(s.phase==='empty')return page('<h1>'+(s.storage?'No se pudo guardar el historial':'Sin retos nuevos')+'</h1><p>'+esc(games[s.stage]||'Jaleoo')+' · '+(s.storage?'Comprueba el almacenamiento antes de continuar.':'La partida se ha detenido para evitar repeticiones. El historial se conserva.')+'</p>'+btn('menu','Menú principal','primary'))
  renderState(s)
@@ -495,7 +515,7 @@ function renderState(s){
  }
  const score='<div class="grid scorecard">'+s.names.map((n,i)=>'<section>'+n+'<h2>'+s.scores[i]+'</h2></section>').join('')+'</div>'
  const pause=s.host&&s.phase!=='lobby'&&s.phase!=='done'?btn('pause','Pausar partida','flat'):''
- const reset=pause+(s.host&&!offline&&screen!=='local'&&s.phase!=='lobby'?(s.phase==='done'?'':'<details class="recoverSeat"><summary>Recuperar jugador</summary><p>Elige quién ha perdido el acceso. Al usar el código se cerrará su sesión anterior.</p>'+s.players.filter(p=>p.name!==s.me).map(p=>btn('ticket',esc(p.name),'flat',p.id)).join('')+'</details>'+dropList(s))+btn('reset','Volver a la sala','flat'):'')
+ const reset=pause+(s.host&&!offline&&screen!=='local'&&s.phase!=='lobby'?(s.phase==='done'?'':'<details class="recoverSeat"><summary>Recuperar jugador</summary><p>Elige quién ha perdido el acceso. Al usar el código se cerrará su sesión anterior.</p>'+s.players.filter(p=>p.name!==s.me).map(p=>btn('ticket',esc(p.name),'flat',p.id)).join('')+'</details>'+dropList(s))+btn('reset','Volver a la sala','flat'):s.lead&&s.phase==='done'&&screen!=='local'?btn('reset','Volver a la sala','flat'):'')
  const wipe=s.host&&!offline&&screen!=='local'?btn('close','Borrar sala y fotos','flat'):''
  if(s.phase==='lobby')return lobby(s,wipe)
  if(s.phase==='done'){app.innerHTML=results(s,score)+reset+wipe;return}
@@ -506,13 +526,13 @@ function renderState(s){
  }
  if(s.stage>=3){if(s.stage===7)app.className+=' grandStage';app.innerHTML=roundBanner(s)+extraUI(s)+roundReview(s)+reset;return}
  if(s.stage===2){
-  app.innerHTML=roundBanner(s)+bidScreen(s,btn,esc)+roundReview(s)+(s.host&&['ready','play'].includes(s.phase)?btn('void','Anular turno','flat'):'')+reset
+  app.innerHTML=roundBanner(s)+bidScreen(s,btn,esc)+roundReview(s)+(s.host&&s.phase==='play'?btn('void','Anular turno','flat'):'')+omit(s)+reset
   return
  }
  let html='<div class="tag">'+(s.practice?'Ensayo · ':'')+(s.stage?'Giro clave · '+s.round+'/'+s.rounds:'Mímica · '+s.round+'/'+s.rounds)+'</div>'+(s.stage&&s.phase==='ready'?versus(s):'<h2 class="chyron">'+face(s,s.active)+'<span>'+esc(s.active)+'</span> <small>'+s.names[s.side]+'</small></h2>')
  if(s.phase==='ready')html+=s.mine?'<p>'+(s.stage?'Compartís un panel. Gira y elige una letra. Después, resuelve por 100 puntos o pasa el turno. Puedes resolver sin descubrir ninguna letra.':s.practice?'Solo tú ves la palabra. Haz el gesto para que la otra persona adivine o simula el resultado con Acierto y Pasar.':'Mira la palabra sin enseñarla. Tu equipo adivina tus gestos. Si aciertan la idea, cuenta. Por ejemplo, «trepar» vale para «escalar».')+'</p>'+btn('go','Empezar · '+s.seconds+' s','primary'):'<p>Esperando a que empiece el jugador desde su móvil.</p>'
- if(s.host&&s.phase==='ready')html+=btn('void','Omitir turno por ausencia','flat')
- if(s.phase==='summary')html+=verdict(s)+(s.stage?'':undoButton(s,btn))+(s.host?btn('next',nextLabel(s),'primary'):'<p>El anfitrión dará paso al siguiente turno.</p>')
+ html+=omit(s)
+ if(s.phase==='summary')html+=verdict(s)+(s.stage?'':undoButton(s,btn))+(s.lead?btn('next',nextLabel(s),'primary'):'')
  if(s.phase==='play'){
   html+='<div class="rail"><div id="left"></div><b>'+s.score+' pts</b></div>'
   if(!s.stage)html+=s.mine?'<div class="screen"><h1>'+esc(s.word)+'</h1><p>Se aceptan sinónimos</p></div><div class="calls">'+btn('hit','Acierto','primary')+btn('skip','Pasar')+'</div>':'<div class="screen"><h1>¡Atención al mimo!</h1></div>'
@@ -582,6 +602,8 @@ app.onclick=e=>{
  if(op==='catalog')return catalog()
  if(op==='ticket')return sync('ticket',{player:arg})
  if(op==='recover')return enterRoom(arg)
+ if(op==='netOn'&&!confirm('Mientras esté encendido, cualquiera con el enlace podrá llegar a esta sala desde Internet. La conexión pasa por Cloudflare. ¿Continuar?'))return
+ if(['netOn','netGet','netOff'].includes(op))return sync('tunnel',{on:op!=='netOff',agreed:op==='netGet'})
  if(op==='entry')return entry()
  if(op==='single')return localSetup()
  if(op==='create'){code=admin=key='';screen='room';stamp='';b.disabled=true;return sync('create',{mode,program:mode===-1?program:undefined}).finally(()=>b.disabled=false)}
@@ -629,6 +651,8 @@ function undoButton(s,button){
  if(!s.canUndo||!(s.mine||s.host))return ''
  return button('undo','Deshacer «'+({hit:'Acierto',skip:s.stage===2?'Fallo':'Pasar',defer:'Pasar'}[s.mark])+'»','flat')
 }
+// Si falta quien tiene el turno, cualquiera lo salta. Su propia pantalla solo ofrece empezar.
+function omit(s){return s.phase==='ready'&&(s.host||s.lead&&!s.mine)?btn('void','Omitir turno por ausencia','flat'):''}
 function bidScreen(s,button,escapeName){
  const e=escapeName, team=e(s.names[s.side]),speaker=e(s.active)
  const label='<div class="tag">'+(s.practice?'Ensayo · ':'')+'La Puja · Ronda '+s.round+(s.rounds?' de '+s.rounds:'')+'</div>'
@@ -645,7 +669,7 @@ function bidScreen(s,button,escapeName){
  if(s.phase==='play')return label+'<h2 class="chyron"><span>'+speaker+'</span> <small>'+team+'</small></h2><div class="rail"><div id="left"></div><b>'+s.hits+' / '+s.bid+' aciertos</b></div><p class="facts"><span>'+(s.review?'Repaso':'Primera vuelta')+' · Palabra '+(s.wordIndex+1)+'/12</span> <span>Pendientes: '+s.pending+'</span> <span>Fallos restantes: '+(12-s.bid-s.misses)+'</span></p>'+
   (s.mine?'<div class="screen"><h1>'+s.word+'</h1></div><div class="auction-actions">'+button('hit','Acierto','primary')+(s.review&&s.pending===1?'<button disabled>Última pendiente</button>':button('defer','Pasar'))+button('skip','Fallo')+'</div>':s.practice?'<p>El portavoz simula los aciertos y fallos.</p>':'<p>Solo responde '+team+'.</p>')+undoButton(s,button)
  const reason={limit:'Objetivo fuera de alcance',target:'¡Apuesta superada!',timeout:'Tiempo agotado',void:'Turno anulado'}
- return label+'<h2>'+reason[s.reason]+'</h2><p>'+s.hits+' de '+s.bid+' aciertos · '+s.misses+' fallos</p><p>Rondas ganadas · '+s.wins.join(' – ')+'</p>'+undoButton(s,button)+(s.host?button('next',nextLabel(s),'primary'):'<p>Continúa el anfitrión.</p>')
+ return label+'<h2>'+reason[s.reason]+'</h2><p>'+s.hits+' de '+s.bid+' aciertos · '+s.misses+' fallos</p><p>Rondas ganadas · '+s.wins.join(' – ')+'</p>'+undoButton(s,button)+(s.lead?button('next',nextLabel(s),'primary'):'')
 }
 
 const games=['Mímica','Giro clave','La Puja','A ojo','Desbloquea','Testigo','Jeroglíficos','La Escalera','El infiltrado']
@@ -976,7 +1000,7 @@ function chooseProgram(){
 }
 function teach(step=0){
  const steps=[
-  ['Elige cómo jugar','En un dispositivo os pasáis el móvil. En una sala, el anfitrión muestra el código y los demás entran desde la misma red wifi.',btn('lesson','Probar una pregunta','primary',1)],
+  ['Elige cómo jugar','En un dispositivo os pasáis el móvil. En una sala, el anfitrión muestra el código y los demás entran desde la misma red wifi, o con datos móviles si se permite.',btn('lesson','Probar una pregunta','primary',1)],
   ['Jeroglíficos','¿Qué deporte representa el dibujo?','<div class="practice-art">🏓</div>'+['Tenis de mesa','Fútbol','Natación'].map((n,i)=>btn('lesson',n,'',i?2:3)).join('')],
   ['Otra oportunidad','Fíjate en la pala y la pelota. No pierdes puntos por practicar.',btn('lesson','Volver a intentarlo','primary',1)],
   ['¡Acierto!','En Jeroglíficos habrías sumado 20 puntos. En las pruebas individuales nadie puede ayudarte. En Mímica y La Puja adivina todo tu equipo.',btn('lesson','Ver la final','primary',4)],
@@ -1031,7 +1055,8 @@ function setupDisplay(){
   info.hidden=false
   info.textContent=window.isSecureContext?'Busca «Instalar» o «Añadir a pantalla de inicio» en el menú del navegador. Si aún no aparece, recarga la página.':'Para instalar desde el móvil necesitas HTTPS. En el portátil abre Jaleoo desde localhost o 127.0.0.1.'
  }
- if(!offline&&window.isSecureContext&&window.navigator?.serviceWorker){
+ // Por el túnel no: gastaría datos móviles en guardar la versión sin conexión de una dirección que cambia.
+ if(!offline&&window.isSecureContext&&!location.hostname.endsWith('.trycloudflare.com')&&window.navigator?.serviceWorker){
   window.navigator.serviceWorker.register('/sw.js').catch(()=>{info.textContent='No se pudo preparar el modo sin conexión.';info.hidden=false})
  }
 }
@@ -1121,10 +1146,10 @@ function extraUI(s){
  let html='<div class="tag">'+games[s.stage]+(s.stage<7?' · '+s.round+'/'+s.rounds:'')+'</div>'
  if(s.stage===8){
   if(s.phase==='roles')return html+(s.role?'<div class="screen"><h1>'+esc(s.role)+'</h1></div>'+btn('seen','Ocultar y continuar','primary'):'<p>Papeles vistos · '+s.seen+' / '+s.players.length+'</p>')
-  if(s.phase==='debate')return html+'<h1>Ronda de pistas</h1><p>Por orden, decid una palabra relacionada sin revelar la respuesta. Después, debatid quién improvisa.</p><p>'+s.players.map(p=>esc(p.name)).join(' · ')+'</p>'+(host?btn('next','Abrir votación','primary'):'')
+  if(s.phase==='debate')return html+'<h1>Ronda de pistas</h1><p>Por orden, decid una palabra relacionada sin revelar la respuesta. Después, debatid quién improvisa.</p><p>'+s.players.map(p=>esc(p.name)).join(' · ')+'</p>'+(s.lead?btn('next','Abrir votación','primary'):'')
   return html+(s.voters?'<h2>¿Quién es el infiltrado?</h2>'+s.voters.map(p=>btn('vote',esc(p.name),'',p.id)).join(''):'<h2>Votos · '+s.voted+' / '+s.players.length+'</h2>')
  }
- if(s.phase==='select')return html+'<h1>Elegid finalistas</h1><p>'+instructions[7]+'</p>'+(host?'<form id="select">'+s.names.map((n,i)=>'<label>'+n+'<select name="p'+i+'">'+s.players.filter(p=>p.team===i).map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join('')+'</select></label>').join('')+'<button class="primary">Confirmar finalistas</button></form>':'<p>El anfitrión confirma la elección.</p>')
+ if(s.phase==='select')return html+'<h1>Elegid finalistas</h1><p>'+instructions[7]+'</p>'+(s.lead?'<form id="select">'+s.names.map((n,i)=>'<label>'+n+'<select name="p'+i+'">'+s.players.filter(p=>p.team===i).map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join('')+'</select></label>').join('')+'<button class="primary">Confirmar finalistas</button></form>':'')
  html+=s.phase==='ready'?versus(s):'<h2 class="chyron">'+face(s,s.active)+'<span>'+who+'</span> <small>'+s.names[s.side]+'</small></h2>'
  if(s.phase==='summary'){
   html+='<h1>'+(s.reason==='answer'?'Respuesta registrada':s.reason)+'</h1>'
@@ -1139,10 +1164,10 @@ function extraUI(s){
    if(s.stage===7&&s.correct)html+='<p>Tiempo medio de acierto · '+(s.time/s.correct/1000).toFixed(3).replace('.',',')+' s</p>'
    if(s.log.length)html+=answerReview(s.log)
   }
-  return html+(host?btn('next',nextLabel(s),'primary'):'<p>Continúa el anfitrión.</p>')
+  return html+(s.lead?btn('next',nextLabel(s),'primary'):'')
  }
  if(s.stage===5&&s.phase==='ready'&&s.memoryGuide){
-  return html+'<section class="memoryGuide"><small>Qué debes recordar</small><h2>'+esc(s.boardType)+'</h2><p>'+esc(s.memoryGuide)+'</p></section><p>20 s para memorizar · 90 s para 5 preguntas</p>'+(s.tv===false?'<p><b>El tablero solo sale en el plató. '+(host?'Ábrelo en la tele o en el portátil.':'Pide al anfitrión que lo abra.')+'</b></p>'+(host?studioButton(s.code):''):s.tv?'<p><b>Mira la pantalla grande. El tablero no sale en el móvil.</b></p>':'')+(s.mine?btn('go','Memorizar · 20 s','primary','',s.tv===false):'<p>Esperando a '+who+'</p>')+(host?btn('void','Anular turno','flat'):'')
+  return html+'<section class="memoryGuide"><small>Qué debes recordar</small><h2>'+esc(s.boardType)+'</h2><p>'+esc(s.memoryGuide)+'</p></section><p>20 s para memorizar · 90 s para 5 preguntas</p>'+(s.tv===false?'<p><b>El tablero solo sale en el plató. Ábrelo en la tele o en el portátil.</b></p>'+(s.lead?studioButton(s.code):''):s.tv?'<p><b>Mira la pantalla grande. El tablero no sale en el móvil.</b></p>':'')+(s.mine?btn('go','Memorizar · 20 s','primary','',s.tv===false):'<p>Esperando a '+who+'</p>')+omit(s)
  }
  if(s.phase==='ready')html+='<p>'+(s.tie?'Muerte súbita. Una pregunta por finalista. Gana quien acierte antes.':instructions[s.stage])+'</p>'+(s.mine?btn('go','Empezar · '+(s.stage===5?20:s.seconds)+' s','primary'):'<p>Esperando a '+who+'</p>')
  else{
@@ -1154,7 +1179,7 @@ function extraUI(s){
    html+='<div class="screen">'
    if(s.theme)html+='<div class="rebus-theme">'+esc(s.theme)+'</div>'
    if(s.item)html+='<h1>'+s.item.icon+'</h1><h2>'+s.item.title+'</h2><p>Peso orientativo en gramos · 1 kg = 1.000 g</p>'
-   else html+='<h2 class="question'+(s.theme?' rebus-clue'+([...s.q.replace(/\u200d.|[\uFE0F\u20E3]/gu,'')].length>7?' long-code':''):'')+'">'+esc(s.q)+'</h2>'
+   else html+='<h2 class="question'+(s.theme?' rebus-clue'+([...s.q.replace(/\u200d.|[\uFE0F\u20E3]/gu,'')].length>7?' long-code':''):'')+'">'+esc(s.q).replaceAll(' · ','&nbsp;· ')+'</h2>'
    html+='</div>'
 
    if(s.mine){
@@ -1169,7 +1194,7 @@ function extraUI(s){
    }
   }
  }
- return html+(host?btn('void','Anular turno','flat'):'')
+ return html+(s.phase==='ready'?omit(s):host?btn('void','Anular turno','flat'):'')
 }
 // Quién se enfrenta y quién abre, fijo en pantalla hasta que empiece el turno.
 function versus(s){
@@ -1243,7 +1268,7 @@ function winnerTitle(s){
 function results(s,score){
  let title=winnerTitle(s)
  if(s.spy){title=s.spy.caught?'¡Infiltrado descubierto!':'Gana el infiltrado';score='<p>Infiltrado · '+esc(s.spy.name)+'</p><h2>'+s.spy.word+'</h2>'}
- return '<div class="medal">'+glyph(s.spy?8:9)+'</div><small>'+(s.practice?'Ensayo · ':'')+(games[s.mode]||'Gran Jaleoo')+'</small><h1>'+title+'</h1>'+score+(s.decider?'<p>Decisión · '+s.decider+'</p>':'')+(s.honours?'<p class="star">Estrella de la noche <b>'+esc(people(s.honours.star.names))+'</b></p>'+btn('share','Compartir resultado','flat'):'')+honoursPanel(s)+records(s)+(s.host&&s.mode!==-1?btn('repeat','Otra partida','primary'):'')+btn('menu','Menú principal','flat')
+ return '<div class="medal">'+glyph(s.spy?8:9)+'</div><small>'+(s.practice?'Ensayo · ':'')+(games[s.mode]||'Gran Jaleoo')+'</small><h1>'+title+'</h1>'+score+(s.decider?'<p>Decisión · '+s.decider+'</p>':'')+(s.honours?'<p class="star">Estrella de la noche <b>'+esc(people(s.honours.star.names))+'</b></p>'+btn('share','Compartir resultado','flat'):'')+honoursPanel(s)+records(s)+(s.lead&&s.mode!==-1?btn('repeat','Otra partida','primary'):'')+btn('menu','Menú principal','flat')
 }
 
 function enterRoom(id){

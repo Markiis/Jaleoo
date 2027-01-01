@@ -46,11 +46,11 @@ module.exports=function music(r,saved,{shuffle,randomInt,library,advance,check,h
  }
  // El estribillo puede estar cerca del final: ahí solo se adelanta una vez.
  const canSkip=()=>r.phase==='listenDJ'&&g.side===null&&g.hint<2&&(g.shift||0)<(g.hint?15:30)
- function act(b,host){
+ function act(b,host,lead){
   const dj=g.djs.findIndex(p=>p.key===b.key),rep=g.reps.findIndex(p=>p.key===b.key)
   const op=b.op
   if(r.phase==='summary'){
-   check(host&&op==='next')
+   check(lead&&op==='next')
    if(++g.round===g.rounds)return advance(7)
    return deal()
   }
@@ -63,7 +63,8 @@ module.exports=function music(r,saved,{shuffle,randomInt,library,advance,check,h
   // El fragmento cayó en una escena sin música: 15 s más adelante, sin gastar el turno.
   if(op==='laterDJ'&&dj===g.loader&&canSkip()){g.shift=(g.shift||0)+15;return phase('cueDJ')}
   if(op==='swapDJ'&&dj===g.loader&&r.phase==='cueDJ'){g.loader=1-dj;return}
-  if(op==='void'&&host)return end(0)
+  // Mientras se carga la canción no hay reloj: si quien pincha no está, cualquiera desbloquea la ronda.
+  if(op==='void'&&(host||lead&&r.phase==='cueDJ'))return end(0)
   if(r.phase==='cueDJ'&&op==='playingDJ'&&dj===g.loader)return phase('listenDJ',10000)
   if(r.phase==='listenDJ'&&op==='buzzDJ'&&rep>=0){
    check(g.side===null&&Date.now()<r.end)

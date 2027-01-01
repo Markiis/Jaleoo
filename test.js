@@ -92,7 +92,7 @@ async function run(mode,n,program){
    if(n>2)assert(!(await player(Object.keys(users).find(k=>!s.reps.includes(k)))).list)
    await player(name,'bid',{id:12})
   }else if(s.phase==='ready'){
-   if(s.stage===5){await step(5000);assert.equal((await player(name)).tv,false);await assert.rejects(player(name,'go'),/plató/);await post({op:'watch',code})}
+   if(s.stage===5){await step(5000);assert.equal((await player(name)).tv,false);await assert.rejects(player(name,'go'),/plató/);await post({op:'watch',code,visible:false});assert.equal((await player(name)).tv,false);await post({op:'watch',code})}
    await player(name,'go')
   }
   else if(s.stage===0||s.stage===2){
